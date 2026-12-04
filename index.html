@@ -76,6 +76,7 @@
   .btn { display:inline-flex; align-items:center; gap:12px; margin-top:26px; padding:15px 28px; border:1px solid var(--fg); color:var(--fg); background:transparent;
          font:inherit; font-size:10px; letter-spacing:.34em; text-transform:uppercase; cursor:pointer; pointer-events:auto; transition:all .3s; }
   .btn:hover { background:var(--fg); color:var(--bg); }
+  #spoiler-toggle:disabled { visibility:hidden; }
 
   #intro { position:fixed; inset:0; z-index:20; background:var(--bg); display:flex; flex-direction:column; align-items:center; justify-content:center; transition:opacity 1.2s ease; }
   #intro .bar { width:160px; height:1px; background:var(--line); margin-top:22px; overflow:hidden; }
@@ -115,10 +116,11 @@
   <div class="scrollcue">Scroll</div>
 </section>
 
-<section class="sec" data-r="0.12,0.16,0.27,0.31" data-name="Design">
+<section class="sec" data-r="0.12,0.16,0.27,0.31" data-name="Design" data-focus="0.25">
   <div class="eyebrow">01 — Silhouette</div>
   <h2>A coupé with <em>five</em> doors</h2>
   <p class="lead">5,009 mm long, with a roofline that flows smoothly into the tail. At 100 km/h a spoiler extends from the boot lid.</p>
+  <button type="button" class="btn" id="spoiler-toggle" disabled>Retract spoiler</button>
 </section>
 
 <section class="sec right top" data-r="0.33,0.38,0.48,0.53" data-name="Inside">
@@ -497,7 +499,7 @@ body.add(tailBar);
 // integrated deploying lip spoiler
 const spoiler = mesh(new T.BoxGeometry(0.22, 0.02, 1.35), gloss, [-2.38, bTop(-2.38) + 0.008, 0]);
 body.add(spoiler);
-const spoilerBaseY = spoiler.position.y;
+const spoilerRest = spoiler.position.clone();
 addPart('body', body, [0, 1.8, 0]);
 
 const cabin = new T.Group();
@@ -579,7 +581,7 @@ Object.values(parts).forEach(p => p.userData.base = p.position.clone());
 
 
 // ---------- Real 3D model (CC BY, Res1n) ----------
-let modelReady = false, modelFailed = false, useModel = false, spoilerRig = null, bladeMat = null;
+let modelReady = false, modelFailed = false, useModel = false, spoilerRig = null;
 const drivetrain = ['engine', 'gearbox', 'shaft', 'diff', 'strut', 'battery'];
 const interiorMat = new T.MeshStandardMaterial({ color: 0x141519, roughness: 0.75, metalness: 0.1 });
 const leatherMat = new T.MeshStandardMaterial({ color: 0x2a0a10, roughness: 0.6, metalness: 0.05 });
@@ -809,7 +811,7 @@ function onModel(gltf) {
     sp.position.set(bx.max.x + 0.02, c.y, c.z); sp.scale.set(0.34, 0.12, 1); g.add(sp); glows.push(sp);
   });
   buildSpoiler(groups.trunk);
-  [paint, realGlass, chromeMat, blackM, sealMat, silverM, interiorMat, leatherMat, bladeMat].filter(Boolean).forEach(m => { m.userData.op = m.opacity; ghostMats.push(m); });
+  [paint, realGlass, chromeMat, blackM, sealMat, silverM, interiorMat, leatherMat].forEach(m => { m.userData.op = m.opacity; ghostMats.push(m); });
   useModel = true; modelReady = true;
 }
 // deploying rear spoiler: the model's boot lid is one mesh, so cut its rear lip out into a separate part
@@ -858,34 +860,49 @@ function buildSpoiler(g) {
   const build = o => { const g2 = new T.BufferGeometry(); keys.forEach(k => g2.setAttribute(k, new T.Float32BufferAttribute(o[k], k === 'uv' ? 2 : 3))); if (o.normal) g2.attributes.normal.normalized = false; g2.computeBoundingBox(); g2.computeBoundingSphere(); return g2; };
   lid.geometry = build(outK);
   const lipGeo = build(outL);
-  // front-top edge of the lip (in the trunk group's space) is the hinge
-  let fx = -Infinity, fy = -Infinity, ly = Infinity; const lp = lipGeo.attributes.position;
-  for (let i = 0; i < lp.count; i++) { v.fromBufferAttribute(lp, i).applyMatrix4(lid.matrix); fx = Math.max(fx, v.x); fy = Math.max(fy, v.y); ly = Math.min(ly, v.y); }
-  // hinge on the front edge of the lip; the part rises and tilts its trailing edge up
-  const pivot = new T.Group(); pivot.position.set(fx, fy, 0); g.add(pivot);
-  // own copy of the paint with softer reflections: seen from behind the blade is at a grazing angle and
-  // would mirror the bright studio horizon, reading as a grey plank instead of body colour
-  bladeMat = paint.clone(); bladeMat.envMapIntensity = 0.7; bladeMat.clearcoat = 0.6;
-  const sp = new T.Mesh(lipGeo, bladeMat);
+  const lipPoints = bladeTris.flat().map(i => pos[i]);
+  const bounds = new T.Box3().setFromPoints(lipPoints);
+  const fx = bounds.max.x, ly = bounds.min.y;
+  const mountX = T.MathUtils.lerp(fx, bounds.min.x, 0.45);
+  const mountZ = (bounds.max.z - bounds.min.z) * 0.25;
+  const thickness = 0.017;
+  const mountY = lipPoints.reduce((y, p) => (
+    Math.abs(p.x - mountX) < 0.03 && Math.abs(Math.abs(p.z) - mountZ) < 0.065
+      ? Math.max(y, p.y) : y
+  ), bounds.max.y - 0.02) - thickness;
+  // The blade pitches about the pin shared by its two lift arms.
+  const pivot = new T.Group(); pivot.position.set(mountX, mountY, 0); g.add(pivot);
+  const rest = pivot.position.clone();
+  const bladePaint = paint.clone();
+  const sp = new T.Mesh(lipGeo, bladePaint);
   sp.position.copy(lid.position).sub(pivot.position); sp.quaternion.copy(lid.quaternion); sp.scale.copy(lid.scale);
   sp.castShadow = sp.receiveShadow = true; pivot.add(sp);
   // the lid is a single sheet: give the blade a real thickness (underside + walls along its outline),
   // otherwise it reads as a paper-thin sliver when seen edge-on
-  const TH = 0.016, kp = p => Math.round(p.x * 1e4) + ',' + Math.round(p.y * 1e4) + ',' + Math.round(p.z * 1e4), edges = new Map(), skin = [];
+  const edges = new Map(), skin = [], pocketWalls = [];
   bladeTris.forEach(tr => [[0, 1], [1, 2], [2, 0]].forEach(([u, w]) => {
-    const a = pos[tr[u]], b = pos[tr[w]], ka = kp(a), kb = kp(b), key = ka < kb ? ka + '|' + kb : kb + '|' + ka;
+    const a = pos[tr[u]], b = pos[tr[w]], ka = kw(a), kb = kw(b), key = ka < kb ? ka + '|' + kb : kb + '|' + ka;
     const e = edges.get(key); if (e) e.n++; else edges.set(key, { n: 1, a, b });
   }));
-  const dn = p => new T.Vector3(p.x, p.y - TH, p.z);
-  edges.forEach(e => { if (e.n === 1) skin.push(e.a, e.b, dn(e.b), e.a, dn(e.b), dn(e.a)); });   // walls on the outline only
-  bladeTris.forEach(tr => [2, 1, 0].forEach(k => skin.push(dn(pos[tr[k]]))));                 // underside
+  const below = (p, depth) => new T.Vector3(p.x, p.y - depth, p.z);
+  const pocketDepth = 0.041;
+  edges.forEach(({ n, a, b }) => {
+    if (n !== 1) return;
+    skin.push(a, b, below(b, thickness), a, below(b, thickness), below(a, thickness));
+    const upperA = below(a, 0.004), upperB = below(b, 0.004);
+    pocketWalls.push(upperB, upperA, below(a, pocketDepth), upperB, below(a, pocketDepth), below(b, pocketDepth));
+  });
+  const wallCount = skin.length;
+  bladeTris.forEach(tr => [2, 1, 0].forEach(k => skin.push(below(pos[tr[k]], thickness))));
   const skinGeo = new T.BufferGeometry().setFromPoints(skin); skinGeo.computeVertexNormals();
-  const skinMesh = new T.Mesh(skinGeo, bladeMat); skinMesh.position.copy(pivot.position).negate();   // positions are in the lid group's space
+  skinGeo.addGroup(0, wallCount, 0); skinGeo.addGroup(wallCount, skin.length - wallCount, 1);
+  const liner = new T.MeshStandardMaterial({ color: 0x090b0e, roughness: 0.82, envMapIntensity: 0.45, side: T.DoubleSide });
+  const skinMesh = new T.Mesh(skinGeo, [bladePaint, liner]); skinMesh.position.copy(rest).negate();
   skinMesh.castShadow = skinMesh.receiveShadow = true; skinMesh.visible = false; pivot.add(skinMesh);   // shown only when raised (folded, its walls would sit inside the rear face)
   // small parts that sit entirely on the blade's top surface ride with it (the rings are below it and stay)
   g.children.slice().forEach(o => {
     if (!o.isMesh || o === lid || o.material === paint) return;
-    const gm = o.geometry, ps = gm.attributes.position, qq = qOf(ps), m = o.count || ps.count;
+    const gm = o.geometry, ps = gm.attributes.position, qq = qOf(ps);
     o.updateMatrix();
     const cnt = ps.count, ox = new Float32Array(cnt), oy = new Float32Array(cnt);
     for (let i = 0; i < cnt; i++) { v.set(ps.getX(i) * qq, ps.getY(i) * qq, ps.getZ(i) * qq).applyMatrix4(o.matrix); ox[i] = v.x; oy[i] = v.y; }
@@ -903,24 +920,46 @@ function buildSpoiler(g) {
     c.position.copy(o.position).sub(pivot.position); c.quaternion.copy(o.quaternion); c.scale.copy(o.scale);
     c.castShadow = c.receiveShadow = true; pivot.add(c);
   });
-  // body-coloured bed the blade lifts off (closes the hole left in the lid), slightly lower than the blade
+  // A recessed liner, mounting rail and two rigid arms sit below the painted lip.
   const recess = new T.Group(); g.add(recess); recess.visible = false;
-  const bed = new T.Mesh(lipGeo, paint);
-  bed.position.copy(lid.position); bed.position.y -= 0.02; bed.quaternion.copy(lid.quaternion); bed.scale.copy(lid.scale);
+  const bed = new T.Mesh(lipGeo, liner);
+  bed.position.copy(lid.position); bed.position.y -= pocketDepth; bed.quaternion.copy(lid.quaternion); bed.scale.copy(lid.scale);
   recess.add(bed);
-  // two black struts between the bed and the blade, stretched every frame to the current gap
-  const strutMat = new T.MeshStandardMaterial({ color: 0x0b0c0f, metalness: 0.4, roughness: 0.5 });
-  const struts = [];
-  let lx0 = Infinity; for (let i = 0; i < lp.count; i++) { v.fromBufferAttribute(lp, i).applyMatrix4(lid.matrix); lx0 = Math.min(lx0, v.x); }
-  const sx = fx - (fx - lx0) * 0.45;                // a bit behind the middle of the blade
-  [1, -1].forEach(sd => {
-    const sz = sd * 0.3; let sy = -Infinity;
-    for (let i = 0; i < lp.count; i++) { v.fromBufferAttribute(lp, i).applyMatrix4(lid.matrix); if (Math.abs(v.x - sx) < 0.03 && Math.abs(v.z - sz) < 0.06) sy = Math.max(sy, v.y); }
-    if (!isFinite(sy)) return;
-    const m = new T.Mesh(new T.BoxGeometry(0.035, 1, 0.012), strutMat); m.position.set(sx, sy, sz); recess.add(m);
-    struts.push({ m, y: sy - 0.02, arm: fx - sx });       // from the bed up to the blade's underside
+  const liningGeo = new T.BufferGeometry().setFromPoints(pocketWalls); liningGeo.computeVertexNormals();
+  recess.add(new T.Mesh(liningGeo, liner));
+  const armMat = new T.MeshStandardMaterial({ color: 0x24282d, metalness: 0.55, roughness: 0.48 });
+  const pinMat = new T.MeshStandardMaterial({ color: 0x505760, metalness: 0.7, roughness: 0.45 });
+  const run = 0.1, rise = 0.032;
+  const length = Math.hypot(run, rise), restAngle = Math.atan2(rise, run);
+  const baseX = mountX - run, baseY = mountY - rise;
+  recess.add(mesh(new T.BoxGeometry(0.027, 0.012, mountZ * 2 + 0.045), armMat, [baseX, baseY - 0.012, 0]));
+  const linkGeo = new T.BoxGeometry(length, 0.014, 0.012);
+  const pinGeo = new T.CylinderGeometry(0.012, 0.012, 0.038, 10).rotateX(PI / 2);
+  const arms = [-mountZ, mountZ].map(z => {
+    const arm = new T.Group(); arm.position.set(baseX, baseY, z); recess.add(arm);
+    arm.add(mesh(linkGeo, armMat, [length / 2, 0, -0.012]), mesh(linkGeo, armMat, [length / 2, 0, 0.012]));
+    arm.add(mesh(pinGeo, pinMat, [0, 0, 0]), mesh(pinGeo, pinMat, [length, 0, 0]));
+    return arm;
   });
-  spoilerRig = { pivot, recess, struts, skin: skinMesh, blade: sp, y0: pivot.position.y };
+  spoilerRig = { pivot, rest, recess, arms, skin: skinMesh, bladePaint, length, restAngle };
+}
+function poseSpoiler(extension) {
+  const pitch = -0.24 * T.MathUtils.smoothstep(extension, 0.15, 1);
+  if (!spoilerRig) {
+    spoiler.position.set(spoilerRest.x - 0.032 * extension, spoilerRest.y + 0.05 * extension, spoilerRest.z);
+    spoiler.rotation.z = pitch;
+    return;
+  }
+  const { pivot, rest, recess, arms, skin, bladePaint, length, restAngle } = spoilerRig;
+  const angle = restAngle + 0.57 * extension;
+  pivot.position.copy(rest);
+  pivot.position.x += length * (Math.cos(angle) - Math.cos(restAngle));
+  pivot.position.y += length * (Math.sin(angle) - Math.sin(restAngle));
+  pivot.rotation.z = pitch;
+  bladePaint.envMapIntensity = paint.envMapIntensity * (1 - 0.28 * extension);
+  bladePaint.clearcoatRoughness = paint.clearcoatRoughness + 0.08 * extension;
+  recess.visible = skin.visible = extension > 0;
+  arms.forEach(arm => { arm.rotation.z = angle; });
 }
 function loadModel() {
   if (!T.GLTFLoader || !window.MeshoptDecoder) { modelFailed = true; return; }
@@ -1003,7 +1042,7 @@ const secs = [...document.querySelectorAll('.sec')].map(el => ({ el, r: el.datas
 const dotsEl = document.getElementById('dots');
 const dots = secs.map((s, i) => {
   const a = document.createElement('a'); a.innerHTML = '<span>' + s.name + '</span>';
-  a.onclick = () => { const target = (s.r[0] + s.r[1]) / 2 + 0.02; scrollTo({ top: target * (story.offsetHeight - innerHeight), behavior: 'smooth' }); };
+  a.onclick = () => { const target = Number(s.el.dataset.focus ?? ((s.r[0] + s.r[1]) / 2 + 0.02)); scrollTo({ top: target * (story.offsetHeight - innerHeight), behavior: 'smooth' }); };
   dotsEl.appendChild(a); return a;
 });
 const nums = [...document.querySelectorAll('[data-to]')].map(el => ({ el, to: +el.dataset.to, dec: +(el.dataset.dec || 0), sup: el.querySelector('sup').outerHTML }));
@@ -1013,6 +1052,9 @@ const labels = [...document.querySelectorAll('.label')].map(el => {
 });
 document.getElementById('toTop').onclick = () => scrollTo({ top: 0, behavior: 'smooth' });
 const pctEl = document.getElementById('pct');
+const spoilerToggle = document.getElementById('spoiler-toggle');
+let spoilerOverride = null, spoilerTravel = 0, speedSpoiler = false;
+spoilerToggle.onclick = () => { spoilerOverride = !(spoilerOverride ?? true); };
 
 // drag rotate
 let drag = 0, vel = 0, down = false, lx = 0;
@@ -1168,7 +1210,6 @@ function frame() {
   if (ready) wake = Math.min(1, wake + dt / 2.8);
   const w = 1 - Math.pow(1 - wake, 3);
 
-  const spoilerUp = bump(p, 0.17, 0.23, 0.3, 0.36);
   const ex = bump(p, 0.32, 0.41, 0.5, 0.56);
   const tun = bump(p, 0.55, 0.6, 0.69, 0.74);
   const steer = bump(p, 0.76, 0.8, 0.87, 0.9);
@@ -1204,19 +1245,17 @@ function frame() {
     dtSpin.halfs.forEach(o => o.rotation.z += dt * 8 * xr);
     if (battGlow) battGlow.emissiveIntensity = 0.5 + Math.sin(t * 3) * 0.3;
   }
-  spoiler.position.y = spoilerBaseY + spoilerUp * 0.07;
-  spoiler.rotation.z = -spoilerUp * 0.18;
-  if (spoilerRig) {                              // up in the Design section and whenever the car is "at speed"
-    const u = Math.max(spoilerUp, tun);
-    // like the real car: the strip hinges up at an angle, front edge barely moves, trailing edge rises ~8 cm
-    const lift = u * 0.02, tilt = u * 0.26;
-    spoilerRig.pivot.position.y = spoilerRig.y0 + lift;
-    spoilerRig.pivot.rotation.z = -tilt;
-    spoilerRig.recess.visible = spoilerRig.skin.visible = u > 0.002;
-    spoilerRig.blade.material = u > 0.002 ? bladeMat : paint;   // folded it must match the lid exactly
-    // struts stop a few mm short of both surfaces so their ends never poke through the curved panels
-    spoilerRig.struts.forEach(s => { const gap = lift + s.arm * Math.sin(tilt) + 0.004; s.m.scale.y = Math.max(0.001, gap - 0.006); s.m.position.y = s.y + gap / 2; s.m.visible = gap > 0.03; });
-  }
+  const designPreview = p >= 0.16 && p < 0.30;
+  if (!designPreview) spoilerOverride = null;
+  // The Performance scene's acceleration curve supplies a virtual road speed.
+  const simulatedSpeed = 160 * tun;
+  speedSpoiler = speedSpoiler ? simulatedSpeed > 60 : simulatedSpeed >= 100;
+  const spoilerOpen = designPreview ? (spoilerOverride ?? true) : speedSpoiler;
+  spoilerTravel = T.MathUtils.clamp(spoilerTravel + Math.min(raw, 0.12) * (spoilerOpen ? 0.8 : -1), 0, 1);
+  poseSpoiler(T.MathUtils.smootherstep(spoilerTravel, 0, 1));
+  spoilerToggle.disabled = !ready || !designPreview;
+  const spoilerLabel = spoilerOpen ? 'Retract spoiler' : 'Extend spoiler';
+  if (spoilerToggle.textContent !== spoilerLabel) spoilerToggle.textContent = spoilerLabel;
 
   wspin += dt * tun * 26;
   const steerA = Math.sin(t * 1.4) * 0.38 * steer;

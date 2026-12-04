@@ -104,7 +104,7 @@
 
 <header>
   <div class="brand">RS<i>·</i>7 Sportback</div>
-  <div class="meta"><button id="sndBtn">Sound: on</button><span>Fan project</span><b id="pct">00</b></div>
+  <div class="meta"><button id="sndBtn" type="button" aria-label="Engine sound" aria-pressed="false" disabled>Sound: off</button><span>Fan project</span><b id="pct">00</b></div>
 </header>
 
 <nav class="dots" id="dots"></nav>
@@ -232,7 +232,7 @@
     <button class="btn" id="toTop">Back to top ↑</button>
     <footer>
       Unofficial fan project, made for fun. Not affiliated with AUDI AG. Audi, RS 7, quattro and tiptronic are trademarks of AUDI AG.
-      3D model: <a href="https://sketchfab.com/3d-models/audi-rs7-54001647c1084605aad7525370d93bb8">“Audi RS7”</a> by <a href="https://sketchfab.com/PisanoIndustries">Pisano Industries</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Changes: model simplified, split into parts, recoloured, animations added.<br>Engine sound: <a href="https://freesound.org/people/djbono/sounds/19338/">“fort_gt_001_mono_full.wav”</a> by djbono (Ford GT40 V8), licensed under Sampling+; trimmed and processed. The engine, gearbox and other components in X-ray mode are simplified representations.<br>
+      3D model: <a href="https://sketchfab.com/3d-models/audi-rs7-54001647c1084605aad7525370d93bb8">“Audi RS7”</a> by <a href="https://sketchfab.com/PisanoIndustries">Pisano Industries</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Changes: model simplified, split into parts, recoloured, animations added.<br>Engine sound is synthesized using the <a href="https://uploads.audi-mediacenter.com/system/production/car_motorizations/1371/file_en/7aec02a9f1cabe15f8d39f349a157b591647bf7e/eTD-Audi-RS7-Sportback-Performance-463kW_240613.pdf">Audi RS 7 Sportback performance technical data</a>. The engine, gearbox and other components in X-ray mode are simplified representations.<br>
       Sources: <a href="https://www.audi-mediacenter.com/en/rs-7-sportback-38/technical-data">Audi MediaCenter</a> ·
       <a href="https://www.audi.com/en/high-performance-at-its-most-beautiful-the-audi-rs-7-sportback-and-the-rs-7-sportback-performance-12082/suspension-12093">Audi — suspension</a> ·
       <a href="https://www.audi.com/en/the-new-audi-rs-7-sportback-high-performance-at-its-most-beautiful-12082/engine-12090">Audi — engine</a>
@@ -243,7 +243,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="decoder.js"></script>
-<script src="snd_ford_v1.js"></script>
+<script src="engine-audio.js"></script>
 <script>
 (function () {
 if (!window.THREE) { document.getElementById('err').style.display = 'flex'; return; }
@@ -1084,97 +1084,29 @@ const t0 = performance.now(); let ready = 0;
 })();
 
 
-// ---------- Ignition sequence + synthesized V8 ----------
-let ignT = -1;                                   // clock time of the button press
-const Eng = { ctx: null, on: false, muted: false };
-// timing (seconds after the button press) — visuals use the same numbers: catch at 0.85 (rpmCurve, shake)
-const CATCH = 0.85, START_ONSET = 0.2;            // the 'start' recording becomes audible 0.2 s into the file
-const REV_OFFSET = 1.8;                          // skip the slow part of the 'rev' recording, start right on the climb
-// decode the recordings ahead of time (AudioBuffers can be played by any context)
-Eng.bufs = (() => {
-  try {
-    const S = window.ENGINE_SND, OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-    if (!S || !OAC) return null;
-    const oc = new OAC(1, 1, 44100);
-    const dec = b64 => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
-    const load = k => new Promise((res, rej) => oc.decodeAudioData(dec(S[k]), res, rej));
-    const p = Promise.all([load('start'), load('idle'), load('rev')]); p.catch(() => {}); return p;
-  } catch (e) { return null; }
-})();
-function engineStart() {
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    const ctx = new AC(); Eng.ctx = ctx; const now = ctx.currentTime;
-    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(ctx.destination);
-    const master = ctx.createGain(); master.gain.value = 0.9; master.connect(comp); Eng.master = master;
-    // starter motor: whiny saw chopped by a 12 Hz cranking cycle
-    const st = ctx.createOscillator(); st.type = 'sawtooth'; st.frequency.setValueAtTime(95, now); st.frequency.linearRampToValueAtTime(140, now + 0.9);
-    const stBp = ctx.createBiquadFilter(); stBp.type = 'bandpass'; stBp.frequency.value = 900; stBp.Q.value = 0.8;
-    const stG = ctx.createGain(); stG.gain.value = 0;
-    const crank = ctx.createOscillator(); crank.type = 'square'; crank.frequency.value = 11; const crankG = ctx.createGain(); crankG.gain.value = 0.12;
-    crank.connect(crankG); crankG.connect(stG.gain);
-    st.connect(stBp); stBp.connect(stG); stG.connect(master);
-    stG.gain.setValueAtTime(0, now); stG.gain.linearRampToValueAtTime(0.22, now + 0.05); stG.gain.setValueAtTime(0.22, now + CATCH - 0.05); stG.gain.linearRampToValueAtTime(0, now + CATCH + 0.12);
-    st.start(now); crank.start(now); st.stop(now + CATCH + 0.2); crank.stop(now + CATCH + 0.2);
-    // real recording (Ford GT40 V8, djbono / freesound, Sampling+): catch + settle, then a seamless idle loop
-    const eq1 = ctx.createBiquadFilter(); eq1.type = 'lowshelf'; eq1.frequency.value = 120; eq1.gain.value = 4;
-    const eq2 = ctx.createBiquadFilter(); eq2.type = 'highshelf'; eq2.frequency.value = 1800; eq2.gain.value = 6;
-    eq1.connect(eq2); eq2.connect(master);
-    Eng.bus = eq1; Eng.t0 = now; Eng.on = true;
-    const bufs = Eng.bufs || Promise.reject();
-    bufs.then(([bs, bi, br]) => {
-      Eng.revBuf = br;
-      // the recording's catch lands exactly on CATCH; if decoding was late, shift the visuals instead
-      const want = now + CATCH - START_ONSET, t1 = Math.max(ctx.currentTime + 0.02, want);
-      if (t1 > want) ignT += t1 - want;
-      Eng.t1 = t1;
-      const s1 = ctx.createBufferSource(); s1.buffer = bs; const g1 = ctx.createGain(); g1.gain.value = 1;
-      s1.connect(g1); g1.connect(eq1); s1.start(t1);
-      // the recording goes almost silent ~1.8 s in: crossfade into the idle loop before that, no gap
-      g1.gain.setValueAtTime(1, t1 + 1.6); g1.gain.linearRampToValueAtTime(0, t1 + 2.4);
-      s1.stop(t1 + 2.5);
-      const idle = ctx.createBufferSource(); idle.buffer = bi; idle.loop = true;
-      const gi = ctx.createGain(); gi.gain.value = 0; idle.connect(gi); gi.connect(eq1); idle.start(t1 + 1.4);
-      gi.gain.setValueAtTime(0, t1 + 1.4); gi.gain.linearRampToValueAtTime(0.9, t1 + 2.1);
-      Object.assign(Eng, { idle, gi, ready: true });
-    }).catch(() => {});
-  } catch (e) { Eng.on = false; }
-}
-// rpm over time after the press (seconds): crank, catch + blip, settle to idle
-function rpmCurve(s) {
-  if (s < 0.85) return 0;
-  if (s < 1.15) return 400 + (s - 0.85) / 0.3 * 2600;
-  if (s < 2.6) return 3000 - (1 - Math.pow(1 - (s - 1.15) / 1.45, 2)) * 2050;
-  return 950 - Math.min(1, (s - 2.6) / 1.5) * 200;
-}
-let revArmed = true, rev = null;
-function engineUpdate(rpm, tun) {
-  if (!Eng.on || !Eng.ctx || !Eng.ready) return;
-  const c = Eng.ctx, tt = c.currentTime;
-  if (tun < 0.1) {
-    revArmed = true;
-    if (rev && tt < rev.end) { rev.g.gain.setTargetAtTime(0, tt, 0.25); rev.end = tt; }   // scrolled away: let the rev fade
-  }
-  if (tun > 0.35 && revArmed && Eng.revBuf) {
-    revArmed = false;
-    const r = c.createBufferSource(); r.buffer = Eng.revBuf; const g = c.createGain(); g.gain.value = 0.95;
-    r.connect(g); g.connect(Eng.bus); r.start(tt, REV_OFFSET);
-    rev = { r, g, end: tt + Eng.revBuf.duration - REV_OFFSET - 1.0 };   // idle comes back during the rev's tail
-  }
-  const revving = rev && tt < rev.end;
-  // the idle loop only rises a little in pitch (bigger shifts sound artificial); ducked under the rev
-  Eng.idle.playbackRate.setTargetAtTime(revving ? 1 : 1 + tun * 0.35, tt, 0.3);
-  if (tt > Eng.t1 + 2.2) Eng.gi.gain.setTargetAtTime(revving ? 0.12 : 0.9 * (1 + tun * 0.3), tt, revving ? 0.12 : 0.4);
-}
-function setMuted(m) {
-  Eng.muted = m; sndBtn.textContent = m ? 'Sound: off' : 'Sound: on';
-  if (Eng.ctx) { if (m) Eng.ctx.suspend(); else Eng.ctx.resume(); }
-}
+// ---------- Engine sound and ignition ----------
+let ignitionAt = null, muted = true, previousSpeed = 0;
 const sndBtn = document.getElementById('sndBtn');
-sndBtn.addEventListener('click', () => { if (!Eng.ctx && !Eng.muted) return; setMuted(!Eng.muted); });
+function setMuted(value) {
+  muted = value;
+  sndBtn.textContent = muted ? 'Sound: off' : 'Sound: on';
+  sndBtn.setAttribute('aria-pressed', String(!muted));
+  engineAudio.setMuted(muted || document.hidden);
+  if (!muted) {
+    engineAudio.enable().then(enabled => {
+      if (!enabled && !muted) setMuted(true);
+      else engineAudio.setMuted(muted || document.hidden);
+    });
+  }
+}
+sndBtn.addEventListener('click', () => setMuted(!muted));
+document.addEventListener('visibilitychange', () => engineAudio.setMuted(muted || document.hidden));
 const go = withSound => {
-  introEl.classList.add('hide'); ready = performance.now(); ignT = clock.elapsedTime;
-  if (withSound) engineStart(); else setMuted(true);
+  if (ready) return;
+  introEl.classList.add('hide');
+  ready = ignitionAt = performance.now();
+  sndBtn.disabled = false;
+  setMuted(!withSound);
 };
 document.getElementById('startBtn').addEventListener('click', () => go(true));
 document.getElementById('quiet').addEventListener('click', () => go(false));
@@ -1215,10 +1147,16 @@ function frame() {
   const steer = bump(p, 0.76, 0.8, 0.87, 0.9);
   const fin = ss(0.9, 0.97, p);
 
-  const ig = ignT < 0 ? -1 : t - ignT;
+  const ig = ignitionAt === null ? -1 : (performance.now() - ignitionAt) / 1000;
+  // The Performance scene's acceleration curve supplies a virtual road speed.
+  const simulatedSpeed = 160 * tun;
+  const acceleration = (simulatedSpeed - previousSpeed) / Math.max(raw, 1 / 60);
+  previousSpeed = simulatedSpeed;
+  const load = simulatedSpeed > 1 ? T.MathUtils.clamp(0.36 + acceleration / 75, 0.1, 1) : 0;
+  engineAudio.update(engineRpm(simulatedSpeed, ig), load, ig);
   // LED welcome: two quick flashes, then steady; tail bar follows a beat later
   const flash = x => x < 0 ? 0 : x < 0.08 ? 1 : x < 0.18 ? 0.15 : x < 0.26 ? 1 : x < 0.36 ? 0.3 : Math.min(1, 0.6 + (x - 0.36) * 2);
-  const lamp = ig < 0 ? 0 : flash(ig - 0.95), tail = ig < 0 ? 0 : flash(ig - 1.15);
+  const lamp = flash(ig - ignitionCatch - 0.1), tail = flash(ig - ignitionCatch - 0.3);
   renderer.toneMappingExposure = 0.95 * w;
   drl.emissiveIntensity = 2.4 * lamp;
   tailMat.emissiveIntensity = 0.95 * tail;
@@ -1226,8 +1164,6 @@ function frame() {
   drlStrip.emissiveIntensity = 2.4 * lamp; lensGlow.emissiveIntensity = 0.48 * lamp;
   tailLens.emissiveIntensity = 0.18 * tail; tailSeg.emissiveIntensity = 0.63 * tail;
   glows.forEach(g => { g.material.opacity = 0.36 * lamp * (1 - ss(0.0, 0.08, ex)); });
-  const rpm = ig < 0 ? 0 : rpmCurve(ig) + (ig > 2.6 ? tun * 4200 + Math.sin(t * 9) * 25 * (1 - tun) : 0);
-  engineUpdate(rpm, tun);
   tailBar.scale.z = Math.max(0.001, ss(0.5, 0.9, wake));
 
   Object.values(parts).forEach(o => { const d = o.userData.delay || 0; const e = d ? ss(d, 1, ex) : ex; o.position.copy(o.userData.base).addScaledVector(o.userData.ex, e); });
@@ -1247,8 +1183,6 @@ function frame() {
   }
   const designPreview = p >= 0.16 && p < 0.30;
   if (!designPreview) spoilerOverride = null;
-  // The Performance scene's acceleration curve supplies a virtual road speed.
-  const simulatedSpeed = 160 * tun;
   speedSpoiler = speedSpoiler ? simulatedSpeed > 60 : simulatedSpeed >= 100;
   const spoilerOpen = designPreview ? (spoilerOverride ?? true) : speedSpoiler;
   spoilerTravel = T.MathUtils.clamp(spoilerTravel + Math.min(raw, 0.12) * (spoilerOpen ? 0.8 : -1), 0, 1);
@@ -1263,7 +1197,8 @@ function frame() {
 
   if (!down) { vel *= 0.95; drag += vel; }
   car.rotation.y = fin * (t * 0.18 + drag);
-  const shake = ig < 0 ? 0 : (ig > 0.85 && ig < 1.6 ? (1.6 - ig) * 0.012 : 0) + (ig > 0 && ig < 0.9 ? 0.0015 : 0) + 0.0006;
+  const sinceCatch = ig - ignitionCatch;
+  const shake = ig < 0 ? 0 : (sinceCatch < 0 ? 0.0015 : Math.max(0, 0.007 - sinceCatch * 0.012)) + 0.0006;
   car.position.y = tun * Math.sin(t * 40) * 0.004 + Math.sin(t * 57) * shake;
   car.rotation.z = Math.sin(t * 31) * shake * 0.6;
 

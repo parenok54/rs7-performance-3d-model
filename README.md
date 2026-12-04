@@ -17,7 +17,7 @@ An interactive scroll-driven website built around a 3D model of the Audi RS 7 Sp
 - Real-time 3D car rendered in the browser with three.js
 - Scroll-driven storytelling: the camera and model animate as you scroll through sections
 - “X-ray” mode: body panels separate to reveal the engine, turbos, gearbox, differential and air suspension, with labels
-- Deploying rear spoiler: the lip is cut out of the boot lid geometry at load time and rises in the Design and Performance sections
+- Active rear spoiler: the painted lip lifts out of a recessed pocket on two pivoting arms and tilts as it rises. Use the spoiler button in Design or watch it deploy automatically in Performance.
 - Engine start button with sound, mute toggle
 - Interactive 360° viewer and full technical specification table
 - Compressed model (Meshopt) for faster loading

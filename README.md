@@ -18,11 +18,11 @@ An interactive scroll-driven website built around a 3D model of the Audi RS 7 Sp
 - Scroll-driven storytelling: the camera and model animate as you scroll through sections
 - “X-ray” mode: body panels separate to reveal the engine, turbos, gearbox, differential and air suspension, with labels
 - Active rear spoiler: the painted lip lifts out of a recessed pocket on two pivoting arms and tilts as it rises. Use the spoiler button in Design or watch it deploy automatically in Performance.
-- Engine start button with sound, mute toggle
+- Engine start and idle, with RPM, throttle and gear changes driven by the Performance scene. The current V8 sound is synthesized.
 - Interactive 360° viewer and full technical specification table
 - Compressed model (Meshopt) for faster loading
 - Device-aware quality:
-  - **Phones and tablets** load a lighter model (half the triangles, 4.2 MB instead of 7 MB) with gently simplified body panels, so reflections stay clean, and skip real-time shadows (a soft contact shadow stays)
+  - **Phones and tablets** load a 365K-triangle model (2.7 MB GLB), use soft contact shadows, and cap the WebGL drawing buffer at 1.05 million pixels. Settled views render at up to 30 fps to reduce GPU work.
   - **Desktops and laptops** get the full 1.3M-triangle model, supersampling on standard-DPI screens, 4096 px soft shadows and smoother procedural parts
   - Render resolution adapts automatically if the frame rate drops below 45 fps
   - Force a tier for testing with `?q=low` or `?q=high`
@@ -45,7 +45,7 @@ python -m http.server 8000
 
 ## Credits
 - 3D model: [“Audi RS7”](https://sketchfab.com/3d-models/audi-rs7-54001647c1084605aad7525370d93bb8) by [Pisano Industries](https://sketchfab.com/PisanoIndustries), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The model was simplified, split into parts, recoloured and animated.
-- Engine sound: [“fort_gt_001_mono_full.wav”](https://freesound.org/people/djbono/sounds/19338/) by djbono, licensed under Sampling+. Trimmed and processed.
+- Engine audio model uses the tire dimensions and gear ratios in [Audi's RS 7 Sportback performance technical data](https://uploads.audi-mediacenter.com/system/production/car_motorizations/1371/file_en/7aec02a9f1cabe15f8d39f349a157b591647bf7e/eTD-Audi-RS7-Sportback-Performance-463kW_240613.pdf).
 - Specifications: official Audi MediaCenter materials.
 
 Unofficial fan project, not affiliated with AUDI AG. Audi, RS 7, quattro and tiptronic are trademarks of AUDI AG.

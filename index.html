@@ -575,10 +575,11 @@ const realGlass = new T.MeshPhysicalMaterial({
 const windshieldGlass = realGlass.clone();
 windshieldGlass.opacity = 0.46;
 const sideGlass = realGlass.clone();
-sideGlass.roughness = 0.12;
-sideGlass.clearcoat = 0.32;
-sideGlass.clearcoatRoughness = 0.15;
-sideGlass.envMapIntensity = 0.70;
+sideGlass.side = T.FrontSide;
+sideGlass.roughness = 0.17;
+sideGlass.clearcoat = 0.16;
+sideGlass.clearcoatRoughness = 0.22;
+sideGlass.envMapIntensity = 0.48;
 const silverM = metal.clone(), blackM = gloss.clone();
 const matMap = { body: paint, glass: realGlass, d_glass: realGlass, tire: rubber, rims: rimMat, brakes2: discMat, brakes1: caliperMat,
   chrome: chromeMat, silver: silverM, black_m: blackM, black: blackM, material: sealMat, r_lights: tailMat, material_9: tailMat,
@@ -972,11 +973,9 @@ function onModel(gltf) {
     else if (key && /^Caliper_/.test(key) && pivByName[key.slice(8)]) target = pivByName[key.slice(8)].root;
     else if (key && /^P_/.test(key)) target = grp(key.slice(2));
     else { let q = o; while (q && !/^Spin_/.test(q.name)) q = q.parent; const qk = q ? q.name.slice(5).replace(/_\d+$/, '') : ''; target = pivByName[qk] ? pivByName[qk].spin : grp('shell'); }
-    if (/^P_door[FR][LR]$/.test(key || '')) {
-      if (materialName === 'glass_dark') o.material = sideGlass;
-      if (materialName === 'plasticGlossy' || materialName === 'plasticblack') o.material = windowTrim;
-    }
-    if (key === 'P_shell' && materialName === 'plasticGlossy') o.material = windowTrim;
+    const sideDoor = /^P_door[FR][LR]$/.test(key || '');
+    if (sideDoor && materialName === 'glass_dark') o.material = sideGlass;
+    if ((sideDoor || key === 'P_shell') && (materialName === 'plasticGlossy' || materialName === 'plasticblack')) o.material = windowTrim;
     if (key === 'P_windshield' && o.material === realGlass) o.material = windshieldGlass;
     if (key === 'P_interior' && materialName === 'interiorA') cabinHeadliner = o;
     if (key === 'P_interior' && materialName === 'reflectB') o.material = cabinSatin;

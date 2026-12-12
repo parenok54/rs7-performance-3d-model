@@ -4,7 +4,7 @@ An interactive scroll-driven website built around a 3D model of the Audi RS 7 Sp
 
 | [Main Live Demo](https://parenok54.github.io/rs7-performance-3d-model/) | [Test Demo](https://parenok54.github.io/rs7-performance-3d-model/abt/) |
 | :---: | :---: |
-| Audi RS 7 Sportback performance | RS7-R ABT · 10-second FPS test |
+| Audi RS 7 Sportback performance | RS7-R ABT · Same interactive tour |
 
 <p align="center">
   <img src="images/front34.jpg" width="49%" alt="3D model, front three-quarter view" />

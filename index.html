@@ -312,6 +312,39 @@ studioMap.needsUpdate = true;
 const pmrem = new T.PMREMGenerator(renderer);
 scene.environment = pmrem.fromEquirectangular(studioMap).texture;
 studioMap.dispose();
+
+// Broad light banks with a narrow bright edge give the lacquer a continuous
+// reflection as the camera travels along the doors and across the bonnet.
+function lacquerLighting() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#07080a';
+  ctx.fillRect(0, 0, 1024, 512);
+  function bank(x, y, width, height, tint, edge = '#ffffff') {
+    const light = ctx.createLinearGradient(0, y, 0, y + height);
+    light.addColorStop(0, '#07080a');
+    light.addColorStop(0.72, tint);
+    light.addColorStop(0.91, edge);
+    light.addColorStop(1, '#07080a');
+    ctx.fillStyle = light;
+    ctx.fillRect(x, y, width, height);
+  }
+  bank(0, 30, 1024, 78, '#465163', '#94a4bb');
+  bank(80, 146, 352, 68, '#71829a');
+  bank(592, 146, 352, 68, '#71829a');
+  bank(0, 177, 56, 42, '#454b56', '#7b8390');
+  bank(968, 177, 56, 42, '#454b56', '#7b8390');
+  bank(456, 177, 112, 42, '#454b56', '#7b8390');
+  bank(0, 269, 1024, 36, '#282e39', '#484e5a');
+  const panel = new T.CanvasTexture(canvas);
+  panel.mapping = T.EquirectangularReflectionMapping;
+  const lighting = pmrem.fromEquirectangular(panel).texture;
+  panel.dispose();
+  return lighting;
+}
+const lacquerMap = lacquerLighting();
 pmrem.dispose();
 
 // ---------- Lights ----------
@@ -333,8 +366,8 @@ rim2.position.set(7, 2.5, -5); scene.add(rim2);
 
 // ---------- Materials ----------
 const paint = new T.MeshPhysicalMaterial({
-  color: 0x030304, metalness: 0.62, roughness: 0.22,
-  clearcoat: 1, clearcoatRoughness: 0.115, envMapIntensity: 0.78,
+  color: 0x020203, metalness: 0.51, roughness: 0.29,
+  clearcoat: 1, clearcoatRoughness: 0.09, envMap: lacquerMap, envMapIntensity: 1.48,
 });
 const glass = new T.MeshPhysicalMaterial({ color: 0x0c1018, metalness: 1.0, roughness: 0.05, clearcoat: 1, envMapIntensity: 1.7, side: T.DoubleSide });
 const gloss = new T.MeshPhysicalMaterial({ color: 0x060709, metalness: 0.5, roughness: 0.18, clearcoat: 0.8, envMapIntensity: 1.2 });

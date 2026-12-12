@@ -1224,8 +1224,7 @@ function buildSpoiler(g) {
   // The blade pitches about the pin shared by its two lift arms.
   const pivot = new T.Group(); pivot.position.set(mountX, mountY, 0); g.add(pivot);
   const rest = pivot.position.clone();
-  const bladePaint = paint.clone();
-  const sp = new T.Mesh(lipGeo, bladePaint);
+  const sp = new T.Mesh(lipGeo, paint);
   sp.position.copy(lid.position).sub(pivot.position); sp.quaternion.copy(lid.quaternion); sp.scale.copy(lid.scale);
   sp.castShadow = sp.receiveShadow = true; pivot.add(sp);
   // the lid is a single sheet: give the blade a real thickness (underside + walls along its outline),
@@ -1235,7 +1234,7 @@ function buildSpoiler(g) {
     const a = pos[tr[u]], b = pos[tr[w]], ka = kw(a), kb = kw(b), key = ka < kb ? ka + '|' + kb : kb + '|' + ka;
     const e = edges.get(key); if (e) e.n++; else edges.set(key, { n: 1, a, b });
   }));
-  const below = (p, depth) => new T.Vector3(p.x, p.y - depth, p.z);
+
   // Keep the painted outline flush when stowed. Roll the lower edge inward
   // and taper the trailing edge, retaining full depth around the lift pins.
   const center = bounds.getCenter(new T.Vector3());
@@ -1247,7 +1246,14 @@ function buildSpoiler(g) {
       T.MathUtils.lerp(p.z, center.z, 0.009)
     );
   }
-  const pocketDepth = 0.041;
+  // The opening stays on the original seam. Tuck the floor inside the
+  // sloping rear fascia, following the boot's curvature across its width.
+  const baseY = mountY - 0.036, baseX = mountX - 0.022;
+  const floorPoint = p => {
+    const midX = bounds.min.x + 0.087 + 0.2 * p.z * p.z;
+    return new T.Vector3(T.MathUtils.lerp(p.x, midX, 0.33),
+      baseY - 0.015 - 0.075 * (p.z * p.z - mountZ * mountZ), p.z * 0.982);
+  };
   edges.forEach(({ n, a, b }) => {
     if (n !== 1) return;
     const innerA = underside(a), innerB = underside(b);
@@ -1261,15 +1267,15 @@ function buildSpoiler(g) {
       prevA = nextA;
       prevB = nextB;
     }
-    const upperA = below(a, 0.004), upperB = below(b, 0.004);
-    pocketWalls.push(upperB, upperA, below(a, pocketDepth), upperB, below(a, pocketDepth), below(b, pocketDepth));
+    const lowA = floorPoint(a), lowB = floorPoint(b);
+    pocketWalls.push(b, a, lowA, b, lowA, lowB);
   });
   const wallCount = skin.length;
   bladeTris.forEach(tr => [2, 1, 0].forEach(k => skin.push(underside(pos[tr[k]]))));
   const skinGeo = new T.BufferGeometry().setFromPoints(skin); skinGeo.computeVertexNormals();
   skinGeo.addGroup(0, wallCount, 0); skinGeo.addGroup(wallCount, skin.length - wallCount, 1);
   const liner = new T.MeshStandardMaterial({ color: 0x090b0e, roughness: 0.82, envMapIntensity: 0.45, side: T.DoubleSide });
-  const skinMesh = new T.Mesh(skinGeo, [bladePaint, liner]); skinMesh.position.copy(rest).negate();
+  const skinMesh = new T.Mesh(skinGeo, [paint, liner]); skinMesh.position.copy(rest).negate();
   skinMesh.castShadow = skinMesh.receiveShadow = true; skinMesh.visible = false; pivot.add(skinMesh);   // shown only when raised (folded, its walls would sit inside the rear face)
   // small parts that sit entirely on the blade's top surface ride with it (the rings are below it and stay)
   g.children.slice().forEach(o => {
@@ -1292,37 +1298,37 @@ function buildSpoiler(g) {
     c.position.copy(o.position).sub(pivot.position); c.quaternion.copy(o.quaternion); c.scale.copy(o.scale);
     c.castShadow = c.receiveShadow = true; pivot.add(c);
   });
-  // A recessed liner, mounting rail and two rigid arms sit below the painted lip.
+  // A recessed liner and two telescopic supports sit below the painted lip.
   const recess = new T.Group(); g.add(recess); recess.visible = false;
-  const bed = new T.Mesh(lipGeo, liner);
-  bed.position.copy(lid.position); bed.position.y -= pocketDepth; bed.quaternion.copy(lid.quaternion); bed.scale.copy(lid.scale);
-  recess.add(bed);
+  for (const point of lipPoints) pocketWalls.push(floorPoint(point));
+  const wellMat = new T.MeshStandardMaterial({ color: 0x030405, roughness: 0.92, envMapIntensity: 0.12, side: T.DoubleSide });
   const liningGeo = new T.BufferGeometry().setFromPoints(pocketWalls); liningGeo.computeVertexNormals();
-  recess.add(new T.Mesh(liningGeo, liner));
-  const armMat = new T.MeshStandardMaterial({ color: 0x101215, metalness: 0.42, roughness: 0.62 });
-  const pinMat = new T.MeshStandardMaterial({ color: 0x24272b, metalness: 0.54, roughness: 0.58 });
-  const run = 0.1, rise = 0.032;
-  const length = Math.hypot(run, rise), restAngle = Math.atan2(rise, run);
-  const baseX = mountX - run, baseY = mountY - rise;
-  recess.add(mesh(new T.BoxGeometry(0.027, 0.012, mountZ * 2 + 0.045), armMat, [baseX, baseY - 0.012, 0]));
-  const linkGeo = chamferedBox(length, 0.012, 0.008, 0.002);
+  recess.add(new T.Mesh(liningGeo, wellMat));
+  const armMat = new T.MeshStandardMaterial({ color: 0x070809, metalness: 0.42, roughness: 0.62, envMapIntensity: 0.35 });
+  const pinMat = new T.MeshStandardMaterial({ color: 0x13161a, metalness: 0.54, roughness: 0.58, envMapIntensity: 0.48 });
+  const sleeveGeo = chamferedBox(0.042, 0.020, 0.036, 0.003);
+  const linkGeo = chamferedBox(0.08, 0.014, 0.026, 0.002);
   const pinGeo = new T.CylinderGeometry(pinRadius, pinRadius, pinWidth, 24).rotateX(PI / 2);
   const hubGeo = new T.CylinderGeometry(0.006, 0.006, 0.002, 16).rotateX(PI / 2);
   const socketGeo = new T.CylinderGeometry(0.003, 0.003, 0.0024, 6).rotateX(PI / 2);
   const arms = [-mountZ, mountZ].map(z => {
     const arm = new T.Group(); arm.position.set(baseX, baseY, z); recess.add(arm);
-    arm.add(mesh(linkGeo, armMat, [length / 2, 0, -0.009]), mesh(linkGeo, armMat, [length / 2, 0, 0.009]));
-    arm.add(mesh(pinGeo, pinMat, [0, 0, 0]), mesh(pinGeo, pinMat, [length, 0, 0]));
-    for (const x of [0, length]) {
+    const slider = new T.Group();
+    arm.add(mesh(sleeveGeo, armMat, [0.021, 0, 0]), slider);
+    const rod = mesh(linkGeo, pinMat, [-0.04, 0, 0]);
+    slider.add(rod);
+    for (const endGroup of [arm, slider]) {
+      endGroup.add(mesh(pinGeo, pinMat, [0, 0, 0]));
       for (const side of [-1, 1]) {
         const end = side * pinWidth / 2;
-        arm.add(mesh(hubGeo, armMat, [x, 0, end]), mesh(socketGeo, liner, [x, 0, end]));
+        endGroup.add(mesh(hubGeo, armMat, [0, 0, end]), mesh(socketGeo, liner, [0, 0, end]));
       }
     }
-    pivot.add(mesh(chamferedBox(0.034, 0.010, 0.038, 0.0025), armMat, [0, 0.012, z]));
-    return arm;
+    recess.add(mesh(chamferedBox(0.048, 0.022, 0.048, 0.004), armMat, [baseX, baseY - 0.010, z]));
+    pivot.add(mesh(chamferedBox(0.024, 0.016, 0.032, 0.0025), armMat, [0, 0.014, z]));
+    return { arm, slider, rod };
   });
-  spoilerRig = { pivot, rest, recess, arms, skin: skinMesh, bladePaint, length, restAngle };
+  spoilerRig = { pivot, rest, recess, arms, skin: skinMesh };
 }
 function poseSpoiler(extension) {
   const pitch = -0.24 * T.MathUtils.smoothstep(extension, 0.15, 1);
@@ -1331,16 +1337,22 @@ function poseSpoiler(extension) {
     spoiler.rotation.z = pitch;
     return;
   }
-  const { pivot, rest, recess, arms, skin, bladePaint, length, restAngle } = spoilerRig;
-  const angle = restAngle + 0.57 * extension;
+  const { pivot, rest, recess, arms, skin } = spoilerRig;
+  // Lift clear of the seam before tilting. Derive both struts from the
+  // actual hinge positions so the pins stay attached throughout travel.
   pivot.position.copy(rest);
-  pivot.position.x += length * (Math.cos(angle) - Math.cos(restAngle));
-  pivot.position.y += length * (Math.sin(angle) - Math.sin(restAngle));
+  pivot.position.y += 0.086 * extension;
+  pivot.position.x -= 0.012 * T.MathUtils.smoothstep(extension, 0.25, 1);
   pivot.rotation.z = pitch;
-  bladePaint.envMapIntensity = paint.envMapIntensity * (1 - 0.38 * extension);
-  bladePaint.clearcoatRoughness = paint.clearcoatRoughness + 0.10 * extension;
   recess.visible = skin.visible = extension > 0;
-  arms.forEach(arm => { arm.rotation.z = angle; });
+  arms.forEach(({ arm, slider, rod }) => {
+    const dx = pivot.position.x - arm.position.x, dy = pivot.position.y - arm.position.y;
+    arm.rotation.z = Math.atan2(dy, dx);
+    slider.position.x = Math.hypot(dx, dy);
+    const exposed = slider.position.x - 0.032;
+    rod.position.x = -exposed / 2;
+    rod.scale.x = exposed / 0.08;
+  });
 }
 function loadModel() {
   if (!T.GLTFLoader || !window.MeshoptDecoder) { modelFailed = true; return; }

@@ -88,7 +88,7 @@
   .inspection-options .btn { letter-spacing:.16em; margin-top:16px; padding:10px 15px; background:var(--bg); }
   .inspection-options .btn[aria-pressed="true"] { background:var(--fg); color:var(--bg); }
 
-  #intro { position:fixed; inset:0; z-index:20; background:var(--bg); display:flex; flex-direction:column; align-items:center; justify-content:center; transition:opacity 1.2s ease; }
+  #intro { position:fixed; inset:0; z-index:20; background:var(--bg); display:flex; flex-direction:column; align-items:center; justify-content:center; transition:opacity .45s ease; }
   #intro .bar { width:160px; height:1px; background:var(--line); margin-top:22px; overflow:hidden; }
   #intro .bar i { display:block; height:100%; width:0; background:var(--red); }
   #intro .w { font-size:10px; letter-spacing:.5em; text-transform:uppercase; color:var(--mute); }
@@ -102,14 +102,24 @@
   @keyframes pulse { 0%,100%{ opacity:.35; box-shadow:0 0 0 0 rgba(208,22,47,.0);} 50%{ opacity:1; box-shadow:0 0 22px 2px rgba(208,22,47,.45);} }
   #quiet { background:none; border:0; color:var(--mute); font:inherit; font-size:9px; letter-spacing:.3em; text-transform:uppercase; cursor:pointer; }
   #sndBtn { background:none; border:1px solid rgba(238,241,246,.3); color:inherit; font:inherit; font-size:9px; letter-spacing:.25em; text-transform:uppercase; padding:5px 10px; border-radius:99px; cursor:pointer; }
+  #skip-intro { position:fixed; z-index:21; right:20px; bottom:calc(20px + env(safe-area-inset-bottom));
+    min-height:44px; padding:0 18px; border:1px solid #ffffff47; border-radius:24px; background:#090b10c9;
+    color:var(--fg); font:500 12px Montserrat,sans-serif; cursor:pointer; }
+  #skip-intro:hover, #skip-intro:focus-visible { background:#272931; }
+  body.opening :is(header, nav.dots, .sec) { visibility:hidden; }
+  @media (prefers-reduced-motion:reduce) {
+    #intro { transition:none; }
+    #startBtn::before { animation:none; }
+  }
   #intro.hide { opacity:0; pointer-events:none; }
   #err { display:none; position:fixed; inset:0; z-index:30; background:var(--bg); padding:40px; text-align:center; align-items:center; justify-content:center; color:var(--mute); }
 </style>
 </head>
-<body>
+<body class="opening">
 <canvas id="gl"></canvas>
 <div id="intro"><div class="w">Loading</div><div class="bar"><i id="introBar"></i></div>
   <div id="startWrap"><button id="startBtn">Engine<b>Start</b>Stop</button><button id="quiet">No sound</button></div></div>
+<button type="button" id="skip-intro" hidden>Skip intro ›</button>
 <div id="err">Could not start 3D. Please open this page in Chrome.</div>
 
 <header>
@@ -1624,9 +1634,29 @@ function setMuted(value) {
 }
 sndBtn.addEventListener('click', () => setMuted(!muted));
 document.addEventListener('visibilitychange', () => engineAudio.setMuted(muted || document.hidden));
+const skipIntro = document.getElementById('skip-intro');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let skipped = false;
+function finishOpening() {
+  skipIntro.hidden = true;
+  document.body.classList.remove('opening');
+}
+function skipOpening() {
+  if (skipIntro.hidden) return;
+  skipped = true;
+  finishOpening();
+}
+skipIntro.addEventListener('click', skipOpening);
+addEventListener('keydown', event => { if (event.key === 'Escape') skipOpening(); });
+addEventListener('scroll', skipOpening, { passive: true });
+
 const go = withSound => {
   if (ready) return;
   introEl.classList.add('hide');
+  introEl.inert = true;
+  skipIntro.hidden = false;
+  if (reducedMotion.matches || scrollY > 0) skipOpening();
+  else skipIntro.focus({ preventScroll: true });
   ready = ignitionAt = performance.now();
   sndBtn.disabled = false;
   setMuted(!withSound);
@@ -1674,8 +1704,15 @@ function frame(now) {
   if (!staticView) adapt(raw);
   cur += (target - cur) * Math.min(1, dt * 4.5);
   const p = cur;
-  if (ready) wake = Math.min(1, wake + dt / 2.8);
-  const w = 1 - Math.pow(1 - wake, 3);
+  // Use elapsed time for both the V8 and the reveal, even on slow frames.
+  const ig = ignitionAt === null ? -1 : (performance.now() - ignitionAt) / 1000;
+  const openingTime = skipped ? 8 : ig;
+  if (!skipIntro.hidden) {
+    if (openingTime >= 8) finishOpening();
+    else if (openingTime >= 6) document.body.classList.remove('opening');
+  }
+  wake = ss(0, 4, openingTime);
+  const w = 0.045 + 0.2 * ss(0.4, 1.9, openingTime) + 0.755 * ss(1.9, 4, openingTime);
 
   const ex = bump(p, 0.32, 0.41, 0.5, 0.56);
   const tun = bump(p, 0.55, 0.6, 0.69, 0.74);
@@ -1698,7 +1735,7 @@ function frame(now) {
     if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
   });
 
-  const ig = ignitionAt === null ? -1 : (performance.now() - ignitionAt) / 1000;
+
   // The Performance scene's acceleration curve supplies a virtual road speed.
   const simulatedSpeed = 160 * tun;
   const acceleration = (simulatedSpeed - previousSpeed) / Math.max(raw, 1 / 60);
@@ -1707,7 +1744,7 @@ function frame(now) {
   const rpm = engineRpm(simulatedSpeed, ig);
   engineAudio.update(rpm, load, ig);
   // Two outward amber sweeps, then the white running lights fill in.
-  const sinceStart = ig - ignitionCatch;
+  const sinceStart = openingTime - ignitionCatch;
   const elapsed = Math.min(sinceStart, (now - signalStart) / 1000);
   const cycle = elapsed % 0.62;
   signalPhase.value = -1;
@@ -1756,8 +1793,8 @@ function frame(now) {
 
   if (!down) { vel *= 0.95; drag += vel; }
   car.rotation.y = fin * (t * 0.18 + drag);
-  const sinceCatch = ig - ignitionCatch;
-  const shake = ig < 0 ? 0 : (sinceCatch < 0 ? 0.0015 : Math.max(0, 0.007 - sinceCatch * 0.012)) + 0.0006;
+  const sinceCatch = sinceStart;
+  const shake = ig < 0 || reducedMotion.matches ? 0 : (sinceCatch < 0 ? 0.0015 : Math.max(0, 0.007 - sinceCatch * 0.012)) + 0.0006;
   car.position.y = tun * Math.sin(t * 40) * 0.004 + Math.sin(t * 57) * shake;
   car.rotation.z = Math.sin(t * 31) * shake * 0.6;
 
@@ -1787,7 +1824,19 @@ function frame(now) {
     cP.sub(cL).multiplyScalar(1.75 - Math.max(0.58, camera.aspect) * 0.55).add(cL);
   }
   if (!touch) { cP.x += ptr.x * 0.5; cP.y -= ptr.y * 0.3; }
-  cP.multiplyScalar(1 + (1 - w) * 0.18);
+  // Start low at the grille, then orbit on a widening arc to the normal hero pose.
+  if (openingTime < 6.6) {
+    const arc = T.MathUtils.smootherstep(openingTime, 1.6, 6.6);
+    const pull = T.MathUtils.smootherstep(openingTime, 2.2, 6.6);
+    // Leave space around the mirrors on narrow screens.
+    const halfWidth = Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
+    const startRadius = Math.max(5.2, 2.5 + 1.12 / halfWidth);
+    const radius = T.MathUtils.lerp(startRadius, Math.hypot(cP.x, cP.z), pull);
+    const angle = T.MathUtils.lerp(-0.23, Math.atan2(cP.z, cP.x), arc);
+    cP.set(radius * Math.cos(angle), T.MathUtils.lerp(0.82, cP.y, pull), radius * Math.sin(angle));
+    cL.x = T.MathUtils.lerp(1.45, cL.x, pull);
+    cL.y = T.MathUtils.lerp(0.68, cL.y, pull);
+  }
   Object.entries(inspectionShots).forEach(([name, shot]) => {
     shot.blend = T.MathUtils.lerp(shot.blend, name === inspection ? 1 : 0, Math.min(1, dt * 7));
     cP.lerp(shot.position, shot.blend); cL.lerp(shot.target, shot.blend);
@@ -1799,7 +1848,7 @@ function frame(now) {
   let active = -1;
   secs.forEach((s, i) => {
     const [A, B, C, D] = s.r;
-    const o = (A === B ? 1 - ss(C, D, p) : bump(p, A, B, C, D)) * (ready ? ss(0, 0.4, wake) : 0);
+    const o = (A === B ? 1 - ss(C, D, p) : bump(p, A, B, C, D)) * ss(6, 8, openingTime);
     s.el.style.opacity = o.toFixed(3);
     const y = (1 - o) * 24, base = s.el.classList.contains('center') ? 'translateX(-50%) ' : '';
     s.el.style.transform = base + 'translateY(' + y.toFixed(1) + 'px)';

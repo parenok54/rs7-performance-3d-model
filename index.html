@@ -76,7 +76,10 @@
   .btn { display:inline-flex; align-items:center; gap:12px; margin-top:26px; padding:15px 28px; border:1px solid var(--fg); color:var(--fg); background:transparent;
          font:inherit; font-size:10px; letter-spacing:.34em; text-transform:uppercase; cursor:pointer; pointer-events:auto; transition:all .3s; }
   .btn:hover { background:var(--fg); color:var(--bg); }
-  #spoiler-toggle:disabled { visibility:hidden; }
+  @media (max-width: 520px) {
+    #signal-demo, #spoiler-toggle { min-height:44px; padding:12px 10px; margin-top:12px; letter-spacing:.1em; }
+  }
+  #signal-demo:disabled, #spoiler-toggle:disabled { visibility:hidden; }
   #inside { right:auto; max-width:min(320px,calc(100vw - 86px)); }
   #inside h2 { font-size:clamp(29px,4.5vw,48px); }
   #inside[data-inspection] :is(.eyebrow, h2, .lead) { display:none; }
@@ -128,6 +131,7 @@
   <h2>A coupé with <em>five</em> doors</h2>
   <p class="lead">5,009 mm long, with a roofline that flows smoothly into the tail. At 100 km/h a spoiler extends from the boot lid.</p>
   <button type="button" class="btn" id="spoiler-toggle" disabled>Retract spoiler</button>
+  <button type="button" class="btn" id="signal-demo" disabled>Indicators</button>
 </section>
 
 <section class="sec top" id="inside" data-r="0.33,0.38,0.48,0.53" data-name="Inside" data-focus="0.43">
@@ -158,7 +162,7 @@
 </section>
 
 <section class="sec center top" data-r="0.92,0.96,2,3" data-name="Overview">
-  <div class="eyebrow">Gloss black</div>
+  <div class="eyebrow">Gloss black · Carbon</div>
   <h2>See it from <em>every angle</em></h2>
   <p class="lead">Drag with your finger or mouse. Full specs below.</p>
   <p style="margin-top:14px;font-size:10px;letter-spacing:.2em;color:var(--mute)">3D model: Pisano Industries · CC BY</p>
@@ -330,19 +334,19 @@ rim2.position.set(7, 2.5, -5); scene.add(rim2);
 // ---------- Materials ----------
 const paint = new T.MeshPhysicalMaterial({
   color: 0x030304, metalness: 0.62, roughness: 0.22,
-  clearcoat: 1, clearcoatRoughness: 0.085, envMapIntensity: 0.92,
+  clearcoat: 1, clearcoatRoughness: 0.115, envMapIntensity: 0.78,
 });
 const glass = new T.MeshPhysicalMaterial({ color: 0x0c1018, metalness: 1.0, roughness: 0.05, clearcoat: 1, envMapIntensity: 1.7, side: T.DoubleSide });
 const gloss = new T.MeshPhysicalMaterial({ color: 0x060709, metalness: 0.5, roughness: 0.18, clearcoat: 0.8, envMapIntensity: 1.2 });
 const rubber = new T.MeshStandardMaterial({ color: 0x08090b, roughness: 0.93, envMapIntensity: 0.46, side: T.DoubleSide });
-const rimMat = new T.MeshStandardMaterial({ color: 0x25282c, metalness: 0.68, roughness: 0.45, envMapIntensity: 0.70, side: T.DoubleSide });
-const rimFace = new T.MeshStandardMaterial({ color: 0x73767b, metalness: 0.76, roughness: 0.38, envMapIntensity: 0.75, side: T.DoubleSide });
+const rimMat = new T.MeshStandardMaterial({ color: 0x090a0c, metalness: 0.8, roughness: 0.34, envMapIntensity: 0.70, side: T.DoubleSide });
+const rimFace = new T.MeshStandardMaterial({ color: 0x22252a, metalness: 0.83, roughness: 0.29, envMapIntensity: 0.75, side: T.DoubleSide });
 const discMat = new T.MeshStandardMaterial({ color: 0x3d3c39, metalness: 0.33, roughness: 0.66 });
-const caliperMat = new T.MeshPhysicalMaterial({ color: 0x870d12, metalness: 0.12, roughness: 0.39, clearcoat: 0.62, clearcoatRoughness: 0.14 });
+const caliperMat = new T.MeshPhysicalMaterial({ color: 0xa30406, metalness: 0.12, roughness: 0.39, clearcoat: 0.62, clearcoatRoughness: 0.14 });
 const drl = new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xdfe8ff, emissiveIntensity: 0 });
 const tailMat = new T.MeshStandardMaterial({ color: 0x300004, emissive: 0xff0400, emissiveIntensity: 0 });
 // smoked red outer lens: translucent, so the LED blades and reflector inside stay visible
-const tailLens = new T.MeshPhysicalMaterial({ color: 0x4b0508, emissive: 0x550300, emissiveIntensity: 0, metalness: 0, roughness: 0.08, clearcoat: 0.85, clearcoatRoughness: 0.08, envMapIntensity: 1.25, transparent: true, opacity: 0.33, depthWrite: false });
+const tailLens = new T.MeshPhysicalMaterial({ color: 0x240204, emissive: 0x550300, emissiveIntensity: 0, metalness: 0, roughness: 0.08, clearcoat: 0.85, clearcoatRoughness: 0.08, envMapIntensity: 1.25, transparent: true, opacity: 0.45, depthWrite: false });
 // lower segmented LED row (separate so it can glow a little softer than the blades)
 const tailSeg = new T.MeshStandardMaterial({ color: 0x2a0003, emissive: 0xff0300, emissiveIntensity: 0, roughness: 0.5 });
 // dark chrome reflector behind the LEDs
@@ -568,12 +572,12 @@ const windowTrim = new T.MeshPhysicalMaterial({
   clearcoat: 0.14, clearcoatRoughness: 0.36, envMapIntensity: 0.42,
 });
 const realGlass = new T.MeshPhysicalMaterial({
-  color: 0x0b1016, metalness: 0, roughness: 0.09, transparent: true, opacity: 0.73,
+  color: 0x040609, metalness: 0, roughness: 0.09, transparent: true, opacity: 0.82,
   clearcoat: 0.62, clearcoatRoughness: 0.08, envMapIntensity: 0.9,
   side: T.DoubleSide, depthWrite: false,
 });
 const windshieldGlass = realGlass.clone();
-windshieldGlass.opacity = 0.46;
+windshieldGlass.opacity = 0.54;
 const sideGlass = realGlass.clone();
 sideGlass.side = T.FrontSide;
 sideGlass.roughness = 0.17;
@@ -581,24 +585,93 @@ sideGlass.clearcoat = 0.16;
 sideGlass.clearcoatRoughness = 0.22;
 sideGlass.envMapIntensity = 0.48;
 const silverM = metal.clone(), blackM = gloss.clone();
+const blackChrome = new T.MeshStandardMaterial({
+  color: 0x17191c, metalness: 0.94, roughness: 0.21, envMapIntensity: 0.86,
+});
+const grille = new T.MeshStandardMaterial({
+  color: 0x050608, metalness: 0.6, roughness: 0.36, envMapIntensity: 0.55,
+});
+
+// A repeating two-over-two twill. Mipmaps blend the fibres at a distance.
+const carbon = (() => {
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = 64;
+  const ctx = tile.getContext('2d');
+  for (let y = 0; y < 64; y++) {
+    for (let x = 0; x < 64; x++) {
+      const vertical = ((x >> 4) + (y >> 4)) % 4 < 2;
+      const across = (vertical ? x : y) % 16;
+      const shade = Math.round((vertical ? 30 : 16) + 16 * Math.sin(PI * across / 16) + (across % 2) * 5);
+      ctx.fillStyle = `rgb(${shade},${shade + 1},${shade + 3})`;
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+  const map = new T.CanvasTexture(tile);
+  map.encoding = T.sRGBEncoding;
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  return new T.MeshPhysicalMaterial({ map, roughness: 0.38, metalness: 0.31, clearcoat: 0.7,
+    clearcoatRoughness: 0.19, envMapIntensity: 0.62 });
+})();
+
+function applyCarbon(o) {
+  const position = o.geometry.attributes.position;
+  const uv = new T.BufferAttribute(new Float32Array(position.count * 2), 2);
+  // r128 returns raw signed shorts for these Meshopt positions.
+  const scale = o.getWorldScale(new T.Vector3()).x / (position.normalized ? 32767 : 1);
+  for (let i = 0; i < position.count; i++) {
+    const u = position.getZ(i) + 0.62 * position.getX(i);
+    const v = position.getY(i) - 0.56 * position.getX(i);
+    uv.setXY(i, (u + v) * scale * 39, (v - u) * scale * 39);
+  }
+  o.geometry.setAttribute('uv', uv);
+  o.material = carbon;
+}
+
+const signalPhase = { value: -1 };
+const matrixPhase = { value: 1 };
+function installLampSweep(o, front, side) {
+  const pos = o.geometry.attributes.position;
+  const distances = new Float32Array(pos.count);
+  let min = Infinity, max = -Infinity;
+  for (let i = 0; i < pos.count; i++) {
+    distances[i] = side * pos.getZ(i);
+    min = Math.min(min, distances[i]);
+    max = Math.max(max, distances[i]);
+  }
+  for (let i = 0; i < pos.count; i++) distances[i] = (distances[i] - min) / (max - min || 1);
+  o.geometry.setAttribute('lampDistance', new T.BufferAttribute(distances, 1));
+  const mat = o.material;
+  mat.customProgramCacheKey = () => front ? 'matrix-drl' : 'rear-indicator';
+  mat.onBeforeCompile = shader => {
+    shader.uniforms.signalPhase = signalPhase;
+    shader.uniforms.matrixPhase = matrixPhase;
+    shader.vertexShader = 'attribute float lampDistance; varying float vLamp;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLamp = lampDistance;');
+    shader.fragmentShader = 'uniform float signalPhase, matrixPhase; varying float vLamp;\n' +
+      shader.fragmentShader.replace('#include <emissivemap_fragment>', `
+        #include <emissivemap_fragment>
+        float segment = floor(min(vLamp, 0.999) * 12.0) / 12.0;
+        ${front ? 'totalEmissiveRadiance *= smoothstep(segment, segment + 0.08, matrixPhase);' : ''}
+        if (signalPhase >= 0.0) {
+          totalEmissiveRadiance = vec3(2.6, 0.32, 0.003) * smoothstep(segment, segment + 0.06, signalPhase);
+          diffuseColor.rgb *= 0.15;
+        }
+      `);
+  };
+}
+const indicator = new T.MeshStandardMaterial({ color: 0x180b03, roughness: 0.34 });
 const matMap = { body: paint, glass: realGlass, d_glass: realGlass, tire: rubber, rims: rimMat, brakes2: discMat, brakes1: caliperMat,
   chrome: chromeMat, silver: silverM, black_m: blackM, black: blackM, material: sealMat, r_lights: tailMat, material_9: tailMat,
   door: interiorMat, dash: interiorMat, stwheel: interiorMat, d_red: leatherMat,
   // C8 model (Pisano Industries)
   carpaint: paint, glass_clear: realGlass, glass_dark: realGlass, glass_blue: realGlass,
-  glass_red: tailLens, glass_red_Illum: tailMat, glass_red_IllumB: tailMat, tailbar: tailMat, drlseg: drlStrip, ledBlue: drlStrip, glass_lens: lensGlow, glass_orange: new T.MeshStandardMaterial({ color: 0x3a1a00, emissive: 0xff7a10, emissiveIntensity: 0.6 }),
+  glass_red: tailLens, glass_red_Illum: tailMat, glass_red_IllumB: tailMat, tailbar: tailMat, drlseg: drlStrip, ledBlue: drl, glass_lens: lensGlow, glass_orange: new T.MeshStandardMaterial({ color: 0x3a1a00, emissive: 0xff7a10, emissiveIntensity: 0.6 }),
   rimDark: rimMat, rimBright: rimFace, chrome_brushed_brakedisc: discMat, caliper: caliperMat,
   plasticblack: blackM, plasticblackD: blackM, plasticBB: blackM, plasticGlossy: blackM, carnon: blackM,
   reflect: chromeMat, reflectB: chromeMat, reflectDark: blackM, metal_dark: silverM, metal_def: silverM, grey: silverM,
   interiorA: interiorMat, interiorB: seatMat, plastic_int: interiorMat, texInt: interiorMat, leather: leatherMat, leatherB: seatMat, leatherC: leatherMat,
   white: new T.MeshStandardMaterial({ color: 0xe8e8e8, roughness: 0.5 }), plate: new T.MeshStandardMaterial({ color: 0x0c0d10, roughness: 0.85, metalness: 0 }) };
-// headlight glow assets
-const headGlow = new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xe6eeff, emissiveIntensity: 0, metalness: 0.2, roughness: 0.2 });
-const glows = [];
-const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
-  const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(220,232,255,.6)'); g.addColorStop(1, 'rgba(200,215,255,0)');
-  x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new T.CanvasTexture(c); })();
-
 function chamferedBox(width, height, depth, bevel) {
   const x = width / 2 - bevel, y = height / 2 - bevel;
   const shape = new T.Shape();
@@ -625,7 +698,7 @@ function brakeRotorGeometry(radius, holeColumns) {
     for (let row = 0; row < 4; row++) {
       const angle = 2 * PI * column / holeColumns + row * 0.057;
       const r = radius * (0.67 + row * 0.086);
-      ring.holes.push(circle(new T.Path(), r * Math.cos(angle), r * Math.sin(angle), 0.0035, 8));
+      ring.holes.push(circle(new T.Path(), r * Math.cos(angle), r * Math.sin(angle), 0.0042, 8));
     }
   }
   const geo = new T.ExtrudeGeometry(ring, { depth: 0.025, bevelEnabled: false }).translate(0, 0, -0.0125);
@@ -647,7 +720,7 @@ function installModelBrakes(pivots) {
     for (let x = 0; x < canvas.width; x++) {
       grain = (1664525 * grain + 1013904223) >>> 0;
       const r = Math.hypot(x - center, y - center);
-      const shade = 110 + 6 * Math.sin(r * 1.42) + 4 * Math.sin(r * 0.36) + 12 * (grain / 4294967296 - 0.5);
+      const shade = 126 + 10 * Math.sin(r * 1.42) + 6 * Math.sin(r * 0.36) + 12 * (grain / 4294967296 - 0.5);
       const pixel = (y * canvas.width + x) * 4;
       scratch.data.set([shade + 1, shade, shade - 2, 255], pixel);
     }
@@ -656,7 +729,7 @@ function installModelBrakes(pivots) {
   const surface = new T.CanvasTexture(canvas);
   surface.encoding = T.sRGBEncoding;
   surface.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-  const brakeFace = new T.MeshStandardMaterial({ map: surface, roughness: 0.66, metalness: 0.32, envMapIntensity: 0.62 });
+  const brakeFace = new T.MeshStandardMaterial({ map: surface, roughness: 0.49, metalness: 0.46, envMapIntensity: 0.62 });
   const ceramicEdge = new T.MeshStandardMaterial({ color: 0x141414, roughness: 0.83, metalness: 0.10, envMapIntensity: 0.28 });
   const hatMaterial = new T.MeshStandardMaterial({ color: 0x202329, roughness: 0.51, metalness: 0.64, envMapIntensity: 0.68 });
   const ventInterior = new T.MeshBasicMaterial({ color: 0x101112, side: T.DoubleSide, toneMapped: false });
@@ -979,6 +1052,17 @@ function onModel(gltf) {
     if (key === 'P_windshield' && o.material === realGlass) o.material = windshieldGlass;
     if (key === 'P_interior' && materialName === 'interiorA') cabinHeadliner = o;
     if (key === 'P_interior' && materialName === 'reflectB') o.material = cabinSatin;
+    if (materialName === 'carnon' || (/^P_doorF/.test(key) && materialName === 'plasticGlossy')) applyCarbon(o);
+    if (key === 'P_fbumper') {
+      if (materialName === 'chrome') o.material = blackChrome;
+      if (['plasticBB', 'plasticGlossy', 'metal_dark', 'black'].includes(materialName)) o.material = grille;
+    }
+    if (/^P_headlight/.test(key) && materialName === 'metal_dark') o.material = lampHousing;
+    if (/^P_headlight/.test(key) && materialName === 'drlseg') installLampSweep(o, true, key.endsWith('L') ? -1 : 1);
+    if (/^P_taillight/.test(key) && materialName === 'glass_orange') {
+      o.material = indicator;
+      installLampSweep(o, false, key.endsWith('L') ? -1 : 1);
+    }
     target.attach(o);
   });
   scene.remove(wrap);
@@ -1015,15 +1099,10 @@ function onModel(gltf) {
       if (o.material === chromeMat) o.material = lampHousing;
       else if (o.material === tailMat && (!seg || o.geometry.attributes.position.count > seg.geometry.attributes.position.count)) seg = o;
     });
-    if (seg) seg.material = tailSeg;
-  });
-  // soft glint at each DRL strip (follows the lamp, hidden while the car is taken apart)
-  ['headlightL', 'headlightR'].forEach(k => {
-    const g = groups[k]; if (!g) return;
-    let strip = null; g.traverse(o => { if (o.isMesh && o.material === drlStrip) strip = o; });
-    const bx = new T.Box3().setFromObject(strip || g), c = new T.Vector3(); bx.getCenter(c);
-    const sp = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xdfe8ff, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }));
-    sp.position.set(bx.max.x + 0.02, c.y, c.z); sp.scale.set(0.34, 0.12, 1); g.add(sp); glows.push(sp);
+    if (seg) {
+      seg.material = tailSeg;
+      installLampSweep(seg, false, k.endsWith('L') ? -1 : 1);
+    }
   });
   buildCabinDetails(groups.interior);
   buildSpoiler(groups.trunk);
@@ -1318,6 +1397,9 @@ const labels = [...document.querySelectorAll('.label')].map(el => {
 });
 document.getElementById('toTop').onclick = () => scrollTo({ top: 0, behavior: 'smooth' });
 const pctEl = document.getElementById('pct');
+const signalDemo = document.getElementById('signal-demo');
+let signalStart = -Infinity;
+signalDemo.onclick = () => { signalStart = performance.now(); };
 const spoilerToggle = document.getElementById('spoiler-toggle');
 let spoilerOverride = null, spoilerTravel = 0, speedSpoiler = false;
 spoilerToggle.onclick = () => { spoilerOverride = !(spoilerOverride ?? true); };
@@ -1464,16 +1546,22 @@ function frame(now) {
   const load = simulatedSpeed > 1 ? T.MathUtils.clamp(0.36 + acceleration / 75, 0.1, 1) : 0;
   const rpm = engineRpm(simulatedSpeed, ig);
   engineAudio.update(rpm, load, ig);
-  // LED welcome: two quick flashes, then steady; tail bar follows a beat later
-  const flash = x => x < 0 ? 0 : x < 0.08 ? 1 : x < 0.18 ? 0.15 : x < 0.26 ? 1 : x < 0.36 ? 0.3 : Math.min(1, 0.6 + (x - 0.36) * 2);
-  const lamp = flash(ig - ignitionCatch - 0.1), tail = flash(ig - ignitionCatch - 0.3);
+  // Two outward amber sweeps, then the white running lights fill in.
+  const sinceStart = ig - ignitionCatch;
+  const elapsed = Math.min(sinceStart, (now - signalStart) / 1000);
+  const cycle = elapsed % 0.62;
+  signalPhase.value = -1;
+  if (elapsed >= 0 && elapsed < 1.24) {
+    signalPhase.value = cycle > 0.52 ? 0 : Math.min(1, cycle / 0.4);
+  }
+  matrixPhase.value = ss(1.24, 1.82, sinceStart);
+  const lamp = ss(1.24, 1.55, sinceStart), tail = ss(0.15, 0.65, sinceStart);
   renderer.toneMappingExposure = 0.95 * w;
   drl.emissiveIntensity = 2.4 * lamp;
   tailMat.emissiveIntensity = 0.95 * tail;
   beams.forEach(b => b.intensity = 3.8 * lamp);
   drlStrip.emissiveIntensity = 2.4 * lamp; lensGlow.emissiveIntensity = 0.48 * lamp;
   tailLens.emissiveIntensity = 0.18 * tail; tailSeg.emissiveIntensity = 0.63 * tail;
-  glows.forEach(g => { g.material.opacity = 0.36 * lamp * (1 - ss(0.0, 0.08, ex)); });
   tailBar.scale.z = Math.max(0.001, ss(0.5, 0.9, wake));
 
   Object.values(parts).forEach(o => { const d = o.userData.delay || 0; const e = d ? ss(d, 1, ex) : ex; o.position.copy(o.userData.base).addScaledVector(o.userData.ex, e); });
@@ -1497,6 +1585,7 @@ function frame(now) {
   const spoilerOpen = designPreview ? (spoilerOverride ?? true) : speedSpoiler;
   spoilerTravel = T.MathUtils.clamp(spoilerTravel + Math.min(raw, 0.12) * (spoilerOpen ? 0.8 : -1), 0, 1);
   poseSpoiler(T.MathUtils.smootherstep(spoilerTravel, 0, 1));
+  signalDemo.disabled = !ready || !designPreview || !useModel;
   spoilerToggle.disabled = !ready || !designPreview;
   const spoilerLabel = spoilerOpen ? 'Retract spoiler' : 'Extend spoiler';
   if (spoilerToggle.textContent !== spoilerLabel) spoilerToggle.textContent = spoilerLabel;

@@ -1353,14 +1353,126 @@ function loadModel() {
 loadModel();
 
 // ---------- Floor ----------
-const fc = document.createElement('canvas'); fc.width = fc.height = 512;
-const fx = fc.getContext('2d');
-const grd = fx.createRadialGradient(256, 256, 0, 256, 256, 256);
-grd.addColorStop(0, '#10131c'); grd.addColorStop(0.45, '#080a10'); grd.addColorStop(1, '#05060a');
-fx.fillStyle = grd; fx.fillRect(0, 0, 512, 512);
-const floorTex = new T.CanvasTexture(fc); floorTex.encoding = T.sRGBEncoding;
-const floor = new T.Mesh(new T.CircleGeometry(20, 64), new T.MeshStandardMaterial({ map: floorTex, color: 0x424348, roughness: 0.9, metalness: 0.0, envMapIntensity: 0.12 }));
-floor.rotation.x = -PI / 2; floor.receiveShadow = true; scene.add(floor);
+// The curved studio wall has a diffuse haze above a recessed red light strip.
+const wallCanvas = document.createElement('canvas');
+wallCanvas.width = 16;
+wallCanvas.height = 1024;
+const wallCtx = wallCanvas.getContext('2d');
+const wash = wallCtx.createLinearGradient(0, 0, 0, 1024);
+for (const [level, color] of [
+  [0, '#05060a'], [0.52, '#0c1019'], [0.82, '#242936'], [0.93, '#35303a'],
+  [0.975, '#541623'], [0.984, '#b81626'], [0.986, '#ff3945'], [0.989, '#48141c'], [1, '#111219'],
+]) wash.addColorStop(level, color);
+wallCtx.fillStyle = wash;
+wallCtx.fillRect(0, 0, 16, 1024);
+const wallMap = new T.CanvasTexture(wallCanvas);
+wallMap.encoding = T.sRGBEncoding;
+const backdrop = new T.Mesh(new T.CylinderGeometry(16, 16, 10, 96, 1, true),
+  new T.MeshBasicMaterial({ map: wallMap, side: T.BackSide }));
+backdrop.position.y = 5;
+scene.add(backdrop);
+const ceilingLight = new T.MeshBasicMaterial({ color: 0x434f62 });
+const stripGeometry = new T.PlaneGeometry(11, 0.22);
+for (const z of [-3.6, -2.9, 2.9, 3.6]) {
+  const strip = new T.Mesh(stripGeometry, ceilingLight);
+  strip.position.set(0, 4.6, z);
+  strip.rotation.x = PI / 2;
+  scene.add(strip);
+}
+const redRim = new T.PointLight(0xff1425, 1.1, 6, 2);
+redRim.position.set(-3.4, 1.65, -1.8);
+scene.add(redRim);
+
+// Reflect the lightweight body silhouette and wheel outlines at low resolution.
+// The detailed model, its shadows and the cabin only render in the main pass.
+const reflectionScene = new T.Scene();
+const reflectedCar = new T.Group();
+reflectedCar.scale.y = -1;
+reflectionScene.add(reflectedCar);
+const reflectionPaint = new T.MeshStandardMaterial({
+  color: 0x050507, side: T.DoubleSide, roughness: 0.38, metalness: 0.36, envMap: lacquerMap, envMapIntensity: 0.65,
+});
+for (const panel of body.children.slice(0, 3)) {
+  reflectedCar.add(new T.Mesh(panel.geometry, reflectionPaint));
+}
+const wheelShadow = new T.MeshBasicMaterial({ color: 0x030406 });
+const tireShape = new T.CylinderGeometry(WR, WR, 0.28, 32).rotateX(PI / 2);
+const rimShape = new T.TorusGeometry(0.25, 0.016, 5, 32);
+const reflectedLights = [new T.MeshBasicMaterial(), new T.MeshBasicMaterial()];
+for (const side of [-1, 1]) {
+  for (const x of [WF, WRr]) {
+    const tire = new T.Mesh(tireShape, wheelShadow);
+    tire.position.set(x, WR, side * 0.835);
+    const lip = new T.Mesh(rimShape, reflectionPaint);
+    lip.position.set(x, WR, side * 0.98);
+    reflectedCar.add(tire, lip);
+  }
+  const front = new T.Mesh(new T.BoxGeometry(0.11, 0.045, 0.4), reflectedLights[0]);
+  front.position.set(2.37, 0.72, side * 0.64);
+  const rear = new T.Mesh(new T.BoxGeometry(0.08, 0.05, 0.72), reflectedLights[1]);
+  rear.position.set(-2.45, 0.88, side * 0.36);
+  reflectedCar.add(front, rear);
+}
+const reflection = new T.WebGLRenderTarget(1, 1);
+const reflectionAmount = { value: 0 };
+const lastMirrorView = new T.Matrix4();
+let lastMirrorAngle = NaN, lastMirrorAspect = 0;
+const floor = new T.Mesh(new T.CircleGeometry(17, 96), new T.MeshStandardMaterial({
+  color: 0x030405, roughness: 0.78, metalness: 0.42, envMapIntensity: 0.10,
+}));
+floor.material.onBeforeCompile = shader => {
+  shader.uniforms.mirrorMap = { value: reflection.texture };
+  shader.uniforms.mirrorAmount = reflectionAmount;
+  shader.vertexShader = 'varying vec4 screenCoord; varying vec2 stagePos;\n' +
+    shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      screenCoord = gl_Position;
+      stagePos = position.xy;`);
+  shader.fragmentShader = 'uniform sampler2D mirrorMap; uniform float mirrorAmount; varying vec4 screenCoord; varying vec2 stagePos;\n' +
+    shader.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `
+      vec2 uvMirror = screenCoord.xy / screenCoord.w * 0.5 + 0.5;
+      vec2 blur = vec2(0.004, 0.007);
+      vec4 reflected = texture2D(mirrorMap, uvMirror) * 0.2
+        + 0.2 * (texture2D(mirrorMap, uvMirror + blur) + texture2D(mirrorMap, uvMirror - blur)
+          + texture2D(mirrorMap, uvMirror + vec2(-blur.x, blur.y))
+          + texture2D(mirrorMap, uvMirror + vec2(blur.x, -blur.y)));
+      float radius = length(stagePos);
+      float fade = (1.0 - smoothstep(2.0, 5.8, radius)) * mirrorAmount;
+      outgoingLight *= 0.44 * (1.0 - 0.48 * fade * reflected.a);
+      outgoingLight += reflected.rgb * fade * 0.075;
+      outgoingLight += vec3(0.033, 0.001, 0.002) * smoothstep(5.0, 16.0, radius);
+      gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
+};
+floor.rotation.x = -PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// Condensation expands and fades during the first seconds after ignition.
+const mistCanvas = document.createElement('canvas');
+mistCanvas.width = mistCanvas.height = 64;
+const mistCtx = mistCanvas.getContext('2d');
+const mistGradient = mistCtx.createRadialGradient(32, 32, 0, 32, 32, 32);
+mistGradient.addColorStop(0, 'rgba(210,220,235,0.75)');
+mistGradient.addColorStop(1, 'rgba(190,205,220,0)');
+mistCtx.fillStyle = mistGradient;
+mistCtx.fillRect(0, 0, 64, 64);
+const mistMap = new T.CanvasTexture(mistCanvas);
+const vapor = Array.from({ length: MOBILE ? 12 : 20 }, () => {
+  const puff = new T.Sprite(new T.SpriteMaterial({ map: mistMap, transparent: true, depthWrite: false }));
+  car.add(puff);
+  return puff;
+});
+function updateVapor(age, exploded) {
+  vapor.forEach((puff, i) => {
+    const step = Math.floor(i / 2);
+    const life = age - step * 4 / vapor.length;
+    puff.visible = life > 0 && life < 1.65 && exploded < 0.05;
+    if (!puff.visible) return;
+    const side = i % 2 ? 1 : -1;
+    puff.position.set(-2.48 - life * 0.87, 0.29 + 0.22 * life * life, side * 0.64 + Math.sin(step * 4) * life * 0.09);
+    puff.scale.setScalar(0.16 + life * 0.65);
+    puff.material.opacity = 0.24 * (1 - life / 1.65) * (1 - step / vapor.length);
+  });
+}
 const sc = document.createElement('canvas'); sc.width = sc.height = 256;
 const sx = sc.getContext('2d');
 const shadeEllipse = (x, y, rx, ry, strength) => {
@@ -1372,10 +1484,10 @@ const shadeEllipse = (x, y, rx, ry, strength) => {
   sx.fillStyle = shade; sx.fillRect(-1, -1, 2, 2); sx.restore();
 };
 shadeEllipse(131, 128, 124, 117, 0.72);
-[68, 194].forEach(x => [48, 208].forEach(y => shadeEllipse(x, y, 19, 25, 0.48)));
+[68, 194].forEach(x => [48, 208].forEach(y => shadeEllipse(x, y, 22, 27, 0.86)));
 const contact = new T.Mesh(new T.PlaneGeometry(6.1, 2.55), new T.MeshBasicMaterial({ map: new T.CanvasTexture(sc), transparent: true, depthWrite: false }));
 contact.rotation.x = -PI / 2; contact.position.y = 0.006; car.add(contact);
-const ringMat = new T.MeshBasicMaterial({ color: 0x4c7dff, transparent: true, opacity: 0 });
+const ringMat = new T.MeshBasicMaterial({ color: 0xc41c32, transparent: true, opacity: 0 });
 const ring = new T.Mesh(new T.RingGeometry(3.3, 3.32, 160), ringMat); ring.rotation.x = -PI / 2; ring.position.y = 0.01; scene.add(ring);
 const ring2Mat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 });
 const ring2 = new T.Mesh(new T.RingGeometry(4.2, 4.21, 160), ring2Mat); ring2.rotation.x = -PI / 2; ring2.position.y = 0.01; scene.add(ring2);
@@ -1466,6 +1578,9 @@ function resize() {
   if (pr > limit) { pr = limit; renderer.setPixelRatio(pr); }
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
+  const longEdge = MOBILE ? 320 : 512;
+  reflection.setSize(Math.round(longEdge * Math.min(1, camera.aspect)),
+    Math.round(longEdge * Math.min(1, 1 / camera.aspect)));
   camera.fov = camera.aspect < 1 ? 48 : 36;
   camera.updateProjectionMatrix();
 }
@@ -1642,7 +1757,9 @@ function frame(now) {
   }
   sGeo.attributes.position.needsUpdate = true;
   sMat.opacity = tun * 0.9; streaks.visible = tun > 0.01;
-  floor.material.map.offset.x = 0;
+  updateVapor(sinceCatch, ex);
+  redRim.intensity = 1.15 * w * (1 - ex);
+  reflectionAmount.value = (1 - ss(0, 0.3, ex)) * w;
   contact.material.opacity = (inspection === 'cabin' ? 0 : 1 - 0.62 * ex);
   ringMat.opacity = fin * 0.24;
   ring2Mat.opacity = fin * 0.10;
@@ -1693,6 +1810,20 @@ function frame(now) {
     q.l.el.style.paddingBottom = (30 + (q.y - y)) + 'px';
   });
 
+  camera.updateMatrixWorld();
+  const mirrorMoved = !lastMirrorView.equals(camera.matrixWorld) ||
+    lastMirrorAngle !== car.rotation.y || lastMirrorAspect !== camera.aspect;
+  if (reflectionAmount.value > 0 && (mirrorMoved || ig < 3)) {
+    lastMirrorView.copy(camera.matrixWorld);
+    lastMirrorAngle = car.rotation.y;
+    lastMirrorAspect = camera.aspect;
+    reflectedCar.rotation.y = car.rotation.y;
+    reflectedLights[0].color.setRGB(0.58 * lamp, 0.69 * lamp, 0.85 * lamp);
+    reflectedLights[1].color.setRGB(0.85 * tail, 0.008 * tail, 0.012 * tail);
+    renderer.setRenderTarget(reflection);
+    renderer.render(reflectionScene, camera);
+    renderer.setRenderTarget(null);
+  }
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);

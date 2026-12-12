@@ -84,6 +84,8 @@
   #inside h2 { font-size:clamp(29px,4.5vw,48px); }
   #inside[data-inspection] :is(.eyebrow, h2, .lead) { display:none; }
   .inspection-options { display:flex; gap:8px; flex-wrap:wrap; }
+  #reference { display:none; color:#fff; font-size:11px; letter-spacing:.06em; padding:10px; margin-top:16px; pointer-events:auto; background:#08090ed9; }
+  [data-inspect="cabin"][aria-pressed="true"] + #reference { display:inline-flex; align-items:center; }
   .inspection-options[hidden] { display:none; }
   .inspection-options .btn { letter-spacing:.16em; margin-top:16px; padding:10px 15px; background:var(--bg); }
   .inspection-options .btn[aria-pressed="true"] { background:var(--fg); color:var(--bg); }
@@ -151,6 +153,7 @@
   <div class="inspection-options" id="inspection-options" hidden>
     <button type="button" class="btn" data-inspect="engine" aria-pressed="false">Engine</button>
     <button type="button" class="btn" data-inspect="cabin" aria-pressed="false">Cabin</button>
+    <a id="reference" target="_blank" rel="noopener" href="https://www.audi.com/en/images/detail/audi-rs-7-sportback-performance-until-2025-117776">Audi photo</a>
   </div>
 </section>
 
@@ -853,6 +856,46 @@ function buildCabinDetails(cabinGroup) {
       '#include <tonemapping_fragment>', 'gl_FragColor.rgb *= mix(0.09,1.,smoothstep(.37,.97,cabinHeight));\n#include <tonemapping_fragment>');
   };
   cabinGroup.children.forEach(o=>{ if(o.material===interiorMat) o.material=lining; });
+  // Project one padded honeycomb insert onto both front cushions (Audi A233051).
+  const insert=document.createElement('canvas');
+  insert.width=insert.height=512;
+  const cloth=insert.getContext('2d');
+  cloth.fillStyle='#ffffff'; cloth.fillRect(0,0,512,512);
+  for(const side of [-1,1]){
+    const start=side===1?272:42;
+    cloth.save(); cloth.beginPath(); cloth.rect(start,18,198,476); cloth.clip();
+    cloth.fillStyle='#37383e'; cloth.fillRect(0,0,512,512);
+    for(let row=-1;row<10;row++) for(let col=-1;col<4;col++){
+      const x=start+col*99+(row%2)*49.5,y=row*55;
+      const shade=cloth.createLinearGradient(0,y-32,0,y+32);
+      shade.addColorStop(0,'#9f9fa4');shade.addColorStop(.38,'#ffffff');shade.addColorStop(1,'#77777d');
+      cloth.fillStyle=shade;cloth.beginPath();
+      for(let i=0;i<6;i++){
+        const a=PI*i/3;
+        cloth.lineTo(x+52*Math.sin(a),y+35*Math.cos(a));
+      }
+      cloth.closePath();cloth.fill();
+      cloth.strokeStyle='#9c4146';cloth.lineWidth=2;cloth.stroke();
+    }
+    cloth.restore();
+    cloth.fillStyle='#dc4449';cloth.fillRect(side===1?269:239,18,3,476);
+  }
+  const cushion=seatMat.clone();
+  cushion.map=new T.CanvasTexture(insert);
+  cushion.map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+  cushion.bumpMap=cushion.map;cushion.bumpScale=.001;
+  cabinGroup.children.forEach(o=>{
+    if(o.material!==seatMat || !o.isMesh)return;
+    const a=o.geometry.attributes.position, uv=new Float32Array(2*a.count);
+    const pt=new T.Vector3();
+    o.updateMatrix();
+    for(let i=0;i<a.count;i++){
+      pt.fromBufferAttribute(a,i).multiplyScalar(a.normalized?1/32767:1).applyMatrix4(o.matrix);
+      uv[2*i]=(Math.abs(pt.z)-.384)/.34+.5;
+      uv[2*i+1]=(pt.x+.019)/.33;
+    }
+    o.geometry.setAttribute('uv',new T.BufferAttribute(uv,2));o.material=cushion;
+  });
   const satin = new T.MeshStandardMaterial({color:0x414953,metalness:0.85,roughness:0.34});
   const black = new T.MeshStandardMaterial({color:0x020204,metalness:0.26,roughness:0.4,envMapIntensity:0.32});
   const red = new T.MeshBasicMaterial({color:0xdc0816,toneMapped:false});
@@ -867,56 +910,76 @@ function buildCabinDetails(cabinGroup) {
     const face=cabinFace(w-.014,h-.014,art);
     face.position.z=.0125; parent.add(face);
   };
-  const grey='#94a3b8', scarlet='#ff3147', white='#eff5ff';
-  panel(mount(cabinGroup,.61,.967,-.375,.32),.31,.125,(ctx,fill,text)=>{
-    for(const cx of [54,202]){
-      for(let i=0;i<=44;i++){
-        const a=(.76+i*.034)*PI;
-        ctx.save(); ctx.translate(cx,64);ctx.scale(1,1.28);ctx.rotate(a);
-        fill(35,-.8,i%4?4:8,1.6,i>35?scarlet:i%4?grey:white);
-        ctx.restore();
+  // RS 7 performance cockpit reference: Audi MediaCenter A233034.
+  const grey='#aab4c2', scarlet='#ec2346', white='#eff5ff';
+  const stroke=(ctx,points,colour,width=1)=>{
+    ctx.strokeStyle=colour; ctx.lineWidth=width; ctx.beginPath();
+    points.forEach(([x,y],i)=>i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+    ctx.stroke();
+  };
+  panel(mount(cabinGroup,.61,.967,-.375,.32),.316,.125,(ctx,fill,text)=>{
+    fill(0,0,256,128,'#06070a');
+    text('RS 7',89,13,11,scarlet); text('quattro',128,13,8);
+    text('AUTO',166,13,8,grey);
+    fill(30,17,196,1,'#646870');
+    for(const side of [-1,1]){
+      const x=128+side*23;
+      stroke(ctx,[[x,21],[x+side*17,108],[x-side*10,108],[x-side*13,21],[x,21]],grey,1.4);
+      for(let i=0;i<9;i++){
+        const u=x+side*i*1.98,y=25+9.8*i;
+        fill(u-(side>0?5:0),y,5,1,i>=7?scarlet:white);
+        text(String(i),u-side*(8+i*.63),y+3,7.8,i>=7?scarlet:white);
       }
-      text(cx===54?'0':'P',cx,72,31);
-      text(cx===54?'km/h':'AUTO',cx,88,9,grey);
+      fill(x+(side>0?-13:-7),101,20,6,scarlet);
     }
-    text('RS 7',128,35,15,scarlet);
-    text('quattro',128,52,9);
-    for(let i=0;i<14;i++)fill(100+i*4,72-i,3,8+i,i<3?white:i>=11?scarlet:'#455366');
-    text('V8  TFSI',128,102,9,grey);
+    for(const [x,label] of [[40,'Power'],[201,'Torque'],[233,'Boost']]){
+      ctx.beginPath();ctx.ellipse(x,67,14,20,0,.75*PI,2.25*PI);
+      ctx.strokeStyle=grey;ctx.lineWidth=1.8;ctx.stroke();
+      text(label,x,39,8);text('0',x,73,14);
+    }
+    text('P',128,67,25);text('0',128,102,25);text('km/h',128,114,8,grey);
+    fill(8,110,95,1,grey);fill(153,110,95,1,grey);
+    text('90 °C',47,102,9);text('+21.0 °C',215,102,9);
   });
-  panel(mount(cabinGroup,.492,.877,.015,.38),.275,.139,(ctx,fill,text)=>{
-    text('Audi drive select',65,19,13);text('RS 7',222,19,11,scarlet);
-    fill(10,27,236,1,'#44505d');
-    ['comfort','auto','dynamic','individual'].forEach((s,i)=>{
-      if(i===2){fill(10,76,91,20,'#841328');fill(10,76,3,20,scarlet);}
-      text(s,54,46+22*i,12,i===2?white:grey);
+  panel(mount(cabinGroup,.497,.88,.015,.35),.293,.135,(ctx,fill,text)=>{
+    fill(0,0,256,128,'#06070a');
+    text('LTE    ▴    11:18',213,12,8,grey);
+    fill(22,0,1,128,'#6e737b');
+    const icons=['M4 23L14 5L24 23L14 18Z','M8 6L5 9Q8 21 21 24L24 20L19 15L16 18L11 13L13 10Z',
+      'M5 8H24V22H5ZM10 12L19 15L10 18Z','M3 5H25V19H13L8 24V19H3ZM8 10H20M8 14H16',
+      'M5 10H24V23H5ZM8 10L20 3M9 14H16V19H9ZM20 15V18',
+      'M3 4L12 6L20 4L26 6V24L20 22L12 24L3 22ZM12 6V24M20 4V22',
+      'M3 21L5 13L9 7H21L25 14V21ZM6 14H24M8 17H11M18 17H21',
+      'M4 6H24M4 14H24M4 22H24M10 3V9M18 11V17M9 19V25'];
+    ['NAVIGATION','PHONE','MEDIA','MESSAGES','RADIO','MAP','VEHICLE','SETTINGS'].forEach((label,i)=>{
+      const x=29+(i%4)*56, y=18+Math.floor(i/4)*50;
+      fill(x,y,52,46,'#16191f');fill(x+1,y+1,50,43,'#0c0f16');
+      ctx.save();ctx.translate(x+12,y+2);ctx.strokeStyle=white;ctx.lineWidth=1.6;
+      ctx.stroke(new Path2D(icons[i]));ctx.restore();
+      text(label,x+26,y+39,7.1);
+      fill(x,y+44,52,2,['#d59835','#64ae7b','#ffb132','#7f9bdc','#d93256','#8dabd5','#9aa9bf','#c2c9d6'][i]);
     });
-    // Coupe silhouette and illuminated wheels.
-    ctx.beginPath();ctx.moveTo(111,87);ctx.lineTo(113,70);
-    ctx.bezierCurveTo(148,61,151,40,192,54);
-    ctx.lineTo(211,65);ctx.lineTo(238,70);ctx.lineTo(244,87);ctx.closePath();
-    const body=ctx.createLinearGradient(0,52,0,88);
-    body.addColorStop(0,'#dce5f1');body.addColorStop(.55,'#526071');body.addColorStop(1,'#101320');
-    ctx.fillStyle=body;ctx.fill();ctx.strokeStyle='#cdd6e0';ctx.stroke();
-    ctx.fillStyle='#141823';ctx.beginPath();ctx.moveTo(139,66);ctx.quadraticCurveTo(171,43,204,65);ctx.fill();
-    for(const x of [139,217]){
-      ctx.beginPath();ctx.arc(x,85,11,0,2*PI);ctx.fill();ctx.stroke();
-      ctx.beginPath();ctx.arc(x,85,6,0,2*PI);ctx.stroke();
-    }
-    fill(113,72,13,3,scarlet);fill(228,72,10,2,white);
-    fill(119,101,118,1,scarlet);
+    ['⌂','+','‹','⋯'].forEach((icon,i)=>text(icon,11,22+i*30,16));
+    fill(124,123,13,2,white);fill(141,123,13,2,grey);
   });
-  panel(mount(cabinGroup,.483,.737,.015,.69),.252,.107,(ctx,fill,text)=>{
-    text('AUTO',40,28,12,grey);text('AUTO',216,28,12,grey);
-    for (const x of [40,216]){
-      text('21°',x,81,35);fill(x-22,99,21,4,'#4498ff');fill(x+1,99,21,4,scarlet);
+  panel(mount(cabinGroup,.478,.743,.015,.69),.265,.113,(ctx,fill,text)=>{
+    fill(0,0,256,128,'#080a0e');
+    text('A/C      AUTO      SYNC      FRONT',128,13,9,grey);
+    for(const x of [32,224]){
+      text('22°',x,42,23);
+      fill(x-2,52,4,20,scarlet);fill(x-2,74,4,21,'#4993ef');
+      text('+',x+12,61,13);text('−',x+12,95,13);
     }
-    text('A/C',128,38,14);
-    for(let i=0;i<7;i++)fill(101+i*8,75-i*3,5,9+i*3,i<4?white:'#343f52');
-    text('SYNC',128,109,11,grey);
+    for(const x of [83,173]){
+      ctx.beginPath();ctx.arc(x-9,45,6,0,PI*2);ctx.fillStyle=grey;ctx.fill();
+      stroke(ctx,[[x-10,55],[x-3,78],[x+14,78],[x+20,94]],grey,6);
+      for(const y of [51,65,91])stroke(ctx,[[x+25,y],[x+10,y],[x+14,y-4]],white,1.7);
+      text('AUTO',x,115,10);
+    }
+    fill(128,24,1,96,'#535862');fill(4,100,248,1,'#535862');
+    text('OFF',31,115,9,grey);text('REAR',227,115,9,grey);
   });
-
-  for(const [z,w,h] of [[-.419,.105,.056],[-.281,.047,.104]]){
+  for(const [z,w,h] of [[-.552,.059,.155],[-.419,.105,.056],[-.281,.047,.104]]){
     const pedal=mount(cockpit,.695,.405,z,.6);
     pedal.add(box(w,h,.019,satin,[0,0,0]));
     const ribs=Math.floor(h/.014);
@@ -924,8 +987,8 @@ function buildCabinDetails(cabinGroup) {
   }
 
   const wheel=mount(cockpit,.423,.948,-.375,.34);
-  const ring=new T.TorusGeometry(.012,.0018,7,36);
-  for(let i=0;i<4;i++)wheel.add(mesh(ring,satin,[(i-1.5)*.019,0,.009]));
+  const ring=new T.TorusGeometry(.01,.0015,7,36);
+  for(let i=0;i<4;i++)wheel.add(mesh(ring,satin,[(i-1.5)*.0158,0,.014]));
   for(const side of [-1,1]){
     const controls=new T.Group();controls.position.set(side*.113,-.008,-.025);
     controls.rotation.z=-side*.13;
@@ -936,17 +999,42 @@ function buildCabinDetails(cabinGroup) {
     });
     keys.position.z=.012;controls.add(keys);wheel.add(controls);
   }
-  wheel.add(box(.041,.098,.026,satin,[0,-.099,-.019]),
-    box(.033,.094,.019,black,[0,-.101,-.01]));
+  // Split lower spoke with a brushed rim and a dark inset.
+  const spoke=(top,bottom,h,depth,mat)=>{
+    const path=new T.Shape();
+    path.moveTo(-top,0); path.lineTo(-bottom,-h); path.lineTo(bottom,-h);
+    path.lineTo(top,0); path.closePath();
+    return mesh(new T.ExtrudeGeometry(path,{depth,bevelThickness:.0015,bevelSize:.0015,bevelSegments:2}),mat);
+  };
+  const frame=spoke(.052,.035,.094,.012,satin);
+  frame.position.set(0,-.048,-.018); wheel.add(frame);
+  const inset=spoke(.046,.03,.086,.008,black);
+  inset.position.set(0,-.05,-.008); wheel.add(inset);
+  const boss=spoke(.05,.038,.043,.003,satin);
+  boss.position.set(0,.021,.005);wheel.add(boss);
+  const centre=spoke(.047,.035,.038,.003,leatherMat);
+  centre.position.set(0,.019,.008);wheel.add(centre);
+  for (const side of [-1,1]){
+    const paddle=box(.022,.066,.008,cabinSatin,[side*.126,.026,-.071]);
+    paddle.rotation.z=side*.26;wheel.add(paddle);
+  }
   const badge=cabinFace(.039,.016,(_,fill,text)=>{fill(15,18,63,92,scarlet);text('RS',152,100,94);});
-  badge.position.set(0,-.125,.001);wheel.add(badge);
+  badge.position.set(0,-.126,.004);wheel.add(badge);
 
+  // Continuous fascia, thin inlay and a black surround for the MMI.
+  const fascia=mount(cockpit,.555,.897,.244,.28);
+  const strip=box(.81,.042,.016,carbon,[0,.045,0]);
+  applyCarbon(strip);
+  fascia.add(box(.81,.15,.017,black,[0,-.014,-.015]),strip,
+    box(.811,.004,.006,satin,[0,.024,.01]),box(.8,.002,.005,red,[0,.02,.011]));
+  const plaque=cabinFace(.099,.019,(_,fill,text)=>text('quattro',128,88,68));
+  plaque.position.set(.203,-.011,.006);fascia.add(plaque);
   // Transverse vents with a recessed aluminium surround and a red light guide.
-  for(const [z,w] of [[.415,.443],[-.637,.119]]){
-    const vent=mount(cockpit,.588,.912,z,.12);
+  for(const [z,w] of [[.021,.36],[.425,.44],[-.637,.119]]){
+    const vent=mount(cockpit,.573,.996,z,.12);
     vent.add(box(w,.069,.031,satin,[0,0,0]),box(w-.006,.063,.02,black,[0,0,.009]));
     for(let j=0;j<4;j++)vent.add(box(w-.014,.002,.006,cabinSatin,[0,j*.01-.013,.021]));
-    vent.add(box(.035,.006,.01,satin,[0,.002,.025]),box(w,.003,.004,red,[0,-.036,.023]));
+    vent.add(box(.035,.006,.01,satin,[0,.002,.025]),box(w,.002,.004,satin,[0,-.036,.023]));
   }
   const consoleTop=new T.Group();consoleTop.position.set(.207,.656,.014);cabinGroup.add(consoleTop);
   consoleTop.add(box(.488,.058,.217,black,[0,0,0]));
@@ -967,14 +1055,27 @@ function buildCabinDetails(cabinGroup) {
   grip.geometry.computeVertexNormals();
   grip.scale.set(.046,.012,.048);
   selector.add(grip);
+  const consolePanel=mount(cockpit,.176,.689,-.034,PI/2);
+  panel(consolePanel,.073,.163,(_,fill,text)=>{
+    text('P   R   N   D/S',128,25,23);fill(18,31,33,3,scarlet);
+    fill(12,50,232,72,grey);fill(17,53,222,66,'#242932');
+    text('(P)',128,78,26);fill(18,85,220,1,grey);text('AUTO HOLD',128,108,18);
+  });
+  cockpit.add(box(.263,.012,.083,black,[.223,.696,.068]),
+    box(.264,.003,.003,satin,[.223,.701,.023]));
+  const lid=cabinFace(.078,.252,(_,fill)=>{
+    fill(0,0,256,128,'#08090b');fill(0,0,256,18,'#1c2024');
+    fill(0,18,256,1,'#747984');fill(0,19,256,2,'#383b41');
+  });
+  lid.rotation.set(-PI/2,-PI/2,0,'YXZ');lid.position.set(.223,.703,.068);cockpit.add(lid);
   const gears=cabinFace(.066,.024,(_,fill,text)=>text('P   R   N   D',128,83,41));
   gears.position.set(0,.018,.055);selector.add(gears);
-  for(const [x,z,r] of [[.327,.068,.027],[.207,.068,.018]]){
+  for(const [x,z,r] of [[.389,.082,.016]]){
     const dial=mesh(new T.CylinderGeometry(r,r,.018,32),satin,[x,.699,z]);
     cockpit.add(dial,mesh(new T.CylinderGeometry(r*.85,r*.85,.005,32),black,[x,.71,z]));
-    cockpit.add(mesh(new T.TorusGeometry(r*.78,.0016,6,36),x>.3?red:satin,[x,.713,z],[PI/2,0,0]));
+    cockpit.add(mesh(new T.TorusGeometry(r*.78,.0016,6,36),satin,[x,.713,z],[PI/2,0,0]));
   }
-  for(const sign of [-1,1])cockpit.add(box(.426,.003,.003,red,[.21,.689,.014+sign*.1]));
+  for(const sign of [-1,1])cockpit.add(box(.426,.004,.004,satin,[.21,.689,.014+sign*.1]));
 }
 // ---------- Detailed drivetrain (shown in X-ray mode) ----------
 const ghostMats = [];
@@ -1681,7 +1782,7 @@ const inside = document.getElementById('inside');
 const inspectionButtons = [...inspectionOptions.querySelectorAll('[data-inspect]')];
 const inspectionShots = {
   engine: { position: new T.Vector3(3.35, 1.94, 1.66), target: new T.Vector3(1.69, 0.65, 0), blend: 0 },
-  cabin: { position: new T.Vector3(-0.49, 1.60, -0.31), target: new T.Vector3(0.62, 0.79, -0.18), blend: 0 },
+  cabin: { position: new T.Vector3(-.215, 1.245, -.368), target: new T.Vector3(.62, .896, -.189), blend: 0 },
 };
 let inspection = null;
 let cabinObstructions = [];
@@ -1960,7 +2061,7 @@ function frame(now) {
     cP.lerp(shot.position, shot.blend); cL.lerp(shot.target, shot.blend);
   });
   // Fit the steering wheel and centre stack together on portrait displays.
-  const cabinZoom = Math.min(1.1, camera.aspect * Math.tan(camera.fov * PI / 360) / .432);
+  const cabinZoom = Math.min(.81, camera.aspect * Math.tan(camera.fov * PI / 360) / .605);
   const zoom = T.MathUtils.lerp(1, cabinZoom, inspectionShots.cabin.blend);
   if (camera.zoom !== zoom) { camera.zoom = zoom; camera.updateProjectionMatrix(); }
   camera.position.copy(cP); camera.lookAt(cL);

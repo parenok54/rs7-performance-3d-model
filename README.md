@@ -47,6 +47,7 @@ python -m http.server 8000
 
 ## Credits
 - 3D model: [“Audi RS7”](https://sketchfab.com/3d-models/audi-rs7-54001647c1084605aad7525370d93bb8) by [Pisano Industries](https://sketchfab.com/PisanoIndustries), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The model was simplified, split into parts, recoloured and animated.
+- Front headlights adapted from [“RS7-R+ABT”](https://sketchfab.com/3d-models/rs7-rabt-ef38e725155f428aa2eb2cc55c1bcf9c) by RADMATTER12, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The internal optics were fitted behind the original lenses and connected to the running light and indicator animations.
 - Engine audio model uses the tire dimensions and gear ratios in [Audi's RS 7 Sportback performance technical data](https://uploads.audi-mediacenter.com/system/production/car_motorizations/1371/file_en/7aec02a9f1cabe15f8d39f349a157b591647bf7e/eTD-Audi-RS7-Sportback-Performance-463kW_240613.pdf).
 - Specifications: official Audi MediaCenter materials.
 

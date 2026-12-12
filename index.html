@@ -257,7 +257,7 @@
     <button class="btn" id="toTop">Back to top ↑</button>
     <footer>
       Unofficial fan project, made for fun. Not affiliated with AUDI AG. Audi, RS 7, quattro and tiptronic are trademarks of AUDI AG.
-      3D model: <a href="https://sketchfab.com/3d-models/audi-rs7-54001647c1084605aad7525370d93bb8">“Audi RS7”</a> by <a href="https://sketchfab.com/PisanoIndustries">Pisano Industries</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Changes: model simplified, split into parts, recoloured, animations added.<br>Engine audio uses recorded samples. RPM is calculated using the <a href="https://uploads.audi-mediacenter.com/system/production/car_motorizations/1371/file_en/7aec02a9f1cabe15f8d39f349a157b591647bf7e/eTD-Audi-RS7-Sportback-Performance-463kW_240613.pdf">Audi RS 7 Sportback performance technical data</a>. The engine, gearbox and other components in X-ray mode are simplified representations.<br>
+      3D model: <a href="https://sketchfab.com/3d-models/audi-rs7-54001647c1084605aad7525370d93bb8">“Audi RS7”</a> by <a href="https://sketchfab.com/PisanoIndustries">Pisano Industries</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Changes: model simplified, split into parts, recoloured, animations added.<br>Front optics adapted from <a href="https://sketchfab.com/3d-models/rs7-rabt-ef38e725155f428aa2eb2cc55c1bcf9c">“RS7-R+ABT”</a> by RADMATTER12 under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.<br>Engine audio uses recorded samples. RPM is calculated using the <a href="https://uploads.audi-mediacenter.com/system/production/car_motorizations/1371/file_en/7aec02a9f1cabe15f8d39f349a157b591647bf7e/eTD-Audi-RS7-Sportback-Performance-463kW_240613.pdf">Audi RS 7 Sportback performance technical data</a>. The engine, gearbox and other components in X-ray mode are simplified representations.<br>
       Lighting: <a href="https://polyhaven.com/a/studio_small_08">Studio Small 08</a> by Sergej Majboroda, CC0. Resampled and exposure-adjusted.<br>
       Sources: <a href="https://www.audi-mediacenter.com/en/rs-7-sportback-38/technical-data">Audi MediaCenter</a> ·
       <a href="https://www.audi.com/en/high-performance-at-its-most-beautiful-the-audi-rs-7-sportback-and-the-rs-7-sportback-performance-12082/suspension-12093">Audi — suspension</a> ·
@@ -284,8 +284,8 @@ const qArg = new URLSearchParams(location.search).get('q');
 const touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches;
 const MOBILE = qArg === 'low' || (qArg !== 'high' && (touch || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)));
 const Q = MOBILE
-  ? { model: 'car_c8v3_lite.js?v=lite-3', shadows: false, shadowMap: 0, prMax: Math.min(devicePixelRatio, 1.8), prMin: 0.95, seg: 1 }
-  : { model: 'car_c8v3.js?v=c8-3', shadows: true, shadowMap: 4096, prMax: Math.min(Math.max(devicePixelRatio, 1.5), 2), prMin: Math.min(devicePixelRatio, 1), seg: 2 };
+  ? { model: 'car_c8v3_lite.js?v=lite-4', shadows: false, shadowMap: 0, prMax: Math.min(devicePixelRatio, 1.8), prMin: 0.95, seg: 1 }
+  : { model: 'car_c8v3.js?v=c8-4', shadows: true, shadowMap: 4096, prMax: Math.min(Math.max(devicePixelRatio, 1.5), 2), prMin: Math.min(devicePixelRatio, 1), seg: 2 };
 const renderScaleLimit = () => MOBILE ? Math.min(Q.prMax, Math.sqrt(1050000 / (canvas.clientWidth * canvas.clientHeight))) : Q.prMax;
 let renderer;
 try { renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { document.getElementById('err').style.display = 'flex'; return; }

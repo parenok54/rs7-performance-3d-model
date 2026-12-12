@@ -1,5 +1,5 @@
 // Phone version of the car: same nodes/materials, fewer triangles.
-// Start from the previous phone mesh to keep the prepared trunk and spoiler fit.
+// Always start from the full mesh. Repeated simplification distorts reflections.
 // usage (Node 18+): npm i @gltf-transform/core@4.1.1 @gltf-transform/extensions@4.1.1 @gltf-transform/functions@4.1.1 meshoptimizer@0.22.0
 //   node tools/make_lite.mjs car.glb car_lite.glb   (then base64 it into car_c8v3_lite.js as window.CAR_GLB_B64)
 import { NodeIO } from '@gltf-transform/core';
@@ -19,11 +19,11 @@ const PAINT = /^(carpaint|glass_clear|glass_dark)$/;
 const LIGHT = /^(glass_red|glass_lens|drlseg|ledBlue|tailbar|reflect)/;
 const WHEEL = /^(rimBright|rimDark|tire|caliper)$/;
 for (const mesh of doc.getRoot().listMeshes()) {
-  if (mesh.getName() === 'P_trunk') continue;
   for (const prim of mesh.listPrimitives()) {
     const name = prim.getMaterial()?.getName() || '';
-    const opt = PAINT.test(name) ? { ratio: 0.42, error: 0.0007, lockBorder: true }
-      : LIGHT.test(name) ? { ratio: 0.22, error: 0.003 }
+    // Preserve the original normals and topology on reflective bodywork.
+    if (PAINT.test(name)) continue;
+    const opt = LIGHT.test(name) ? { ratio: 0.22, error: 0.003 }
       : WHEEL.test(name) ? { ratio: 0.42, error: 0.002, lockBorder: true }
       : { ratio: 0.24, error: 0.006 };
     simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ...opt });

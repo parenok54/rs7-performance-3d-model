@@ -270,7 +270,7 @@ const qArg = new URLSearchParams(location.search).get('q');
 const touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches;
 const MOBILE = qArg === 'low' || (qArg !== 'high' && (touch || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)));
 const Q = MOBILE
-  ? { model: 'car_c8v3_lite.js?v=lite-2', shadows: false, shadowMap: 0, prMax: Math.min(devicePixelRatio, 1.35), prMin: 0.7, seg: 1 }
+  ? { model: 'car_c8v3_lite.js?v=lite-3', shadows: false, shadowMap: 0, prMax: Math.min(devicePixelRatio, 1.8), prMin: 0.95, seg: 1 }
   : { model: 'car_c8v3.js?v=c8-3', shadows: true, shadowMap: 4096, prMax: Math.min(Math.max(devicePixelRatio, 1.5), 2), prMin: Math.min(devicePixelRatio, 1), seg: 2 };
 const renderScaleLimit = () => MOBILE ? Math.min(Q.prMax, Math.sqrt(1050000 / (innerWidth * innerHeight))) : Q.prMax;
 let renderer;
@@ -1411,10 +1411,10 @@ function adapt(raw) {
   if (fAcc < 1) return;
   const fps = fN / fAcc; fAcc = 0; fN = 0;
   const limit = renderScaleLimit(), minimum = Math.min(Q.prMin, limit);
-  if (fps < 45) {
+  if (fps < (MOBILE ? 30 : 45)) {
     calm = 0;
     if (pr > minimum) { pr = Math.max(minimum, pr - 0.2); renderer.setPixelRatio(pr); drops++; }
-  } else if (fps > 57 && pr < limit && drops < 2 && ++calm >= 4) {
+  } else if (fps > (MOBILE ? 48 : 57) && pr < limit && (MOBILE || drops < 2) && ++calm >= 4) {
     pr = Math.min(limit, pr + 0.2); renderer.setPixelRatio(pr); calm = 0;
   }
 }

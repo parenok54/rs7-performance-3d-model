@@ -22,9 +22,9 @@ An interactive scroll-driven website built around a 3D model of the Audi RS 7 Sp
 - Interactive 360° viewer and full technical specification table
 - Compressed model (Meshopt) for faster loading
 - Device-aware quality:
-  - **Phones and tablets** load a 365K-triangle model (2.7 MB GLB), use soft contact shadows, and cap the WebGL drawing buffer at 1.05 million pixels. Settled views render at up to 30 fps to reduce GPU work.
+  - **Phones and tablets** load a 829K-triangle model (4.5 MB GLB) with full-detail painted panels and glass, use soft contact shadows, and cap the WebGL drawing buffer at 1.05 million pixels. Settled views render at up to 30 fps to reduce GPU work.
   - **Desktops and laptops** get the full 1.3M-triangle model, supersampling on standard-DPI screens, 4096 px soft shadows and smoother procedural parts
-  - Render resolution adapts automatically if the frame rate drops below 45 fps
+  - Render resolution adapts automatically if the frame rate drops below 30 fps on mobile or 45 fps on desktop
   - Force a tier for testing with `?q=low` or `?q=high`
 - Works on desktop and mobile, no build step — plain HTML, CSS and JavaScript
 

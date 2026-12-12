@@ -18,7 +18,7 @@ An interactive scroll-driven website built around a 3D model of the Audi RS 7 Sp
 - Scroll-driven storytelling: the camera and model animate as you scroll through sections
 - “X-ray” mode: body panels separate to reveal the engine, turbos, gearbox, differential and air suspension, with labels
 - Active rear spoiler: the painted lip lifts out of a recessed pocket on two pivoting arms and tilts as it rises. Use the spoiler button in Design or watch it deploy automatically in Performance.
-- Engine start and idle, with RPM, throttle and gear changes driven by the Performance scene. The current V8 sound is synthesized.
+- Engine start and idle, with RPM, throttle and gear changes driven by the Performance scene. Recorded ignition, idle and acceleration samples play through Web Audio with a synthesized fallback.
 - Interactive 360° viewer and full technical specification table
 - Compressed model (Meshopt) for faster loading
 - Device-aware quality:

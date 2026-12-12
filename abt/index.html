@@ -176,7 +176,7 @@
   <div class="eyebrow">Gloss black · Carbon</div>
   <h2>See it from <em>every angle</em></h2>
   <p class="lead">Drag with your finger or mouse. Full specs below.</p>
-  <p style="margin-top:14px;font-size:10px;letter-spacing:.2em;color:var(--mute)">3D model: RADMATTER12 · CC BY</p>
+  <p style="margin-top:14px;font-size:10px;letter-spacing:.2em;color:var(--mute)">Body: RADMATTER12 · CC BY<br>Cabin: Ddiaz Design · CC BY-NC-SA 4.0</p>
 </section>
 
 <div class="label" data-part="engine">V8 4.0 TFSI biturbo</div>
@@ -258,7 +258,8 @@
     <button class="btn" id="toTop">Back to top ↑</button>
     <footer>
       Unofficial fan project, made for fun. Not affiliated with AUDI AG. Audi, RS 7, quattro and tiptronic are trademarks of AUDI AG.
-      3D model: <a href="https://sketchfab.com/3d-models/rs7-rabt-ef38e725155f428aa2eb2cc55c1bcf9c">“RS7-R+ABT”</a> by <a href="https://sketchfab.com/RADMATTER12">RADMATTER12</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Changes: model simplified, split into parts, recoloured, animations added.<br>Engine audio uses recorded samples. RPM is calculated using the <a href="https://uploads.audi-mediacenter.com/system/production/car_motorizations/1371/file_en/7aec02a9f1cabe15f8d39f349a157b591647bf7e/eTD-Audi-RS7-Sportback-Performance-463kW_240613.pdf">Audi RS 7 Sportback performance technical data</a>. The engine, gearbox and other components in X-ray mode are simplified representations.<br>
+      3D model: <a href="https://sketchfab.com/3d-models/rs7-rabt-ef38e725155f428aa2eb2cc55c1bcf9c">“RS7-R+ABT”</a> by <a href="https://sketchfab.com/RADMATTER12">RADMATTER12</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Changes: model simplified, split into parts, recoloured, animations added.<br>
+      Cabin adapted from <a href="https://sketchfab.com/3d-models/2020-audi-rs7-sportback-61dd9575a8c645558aa912042af0cfc1">2020 Audi RS7 Sportback</a> by <a href="https://sketchfab.com/ddiaz-design">Ddiaz Design</a>. Interior extracted, roof lining separated, compressed and fitted to the ABT body. Adapted cabin and combined test model licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>.<br>Engine audio uses recorded samples. RPM is calculated using the <a href="https://uploads.audi-mediacenter.com/system/production/car_motorizations/1371/file_en/7aec02a9f1cabe15f8d39f349a157b591647bf7e/eTD-Audi-RS7-Sportback-Performance-463kW_240613.pdf">Audi RS 7 Sportback performance technical data</a>. The engine, gearbox and other components in X-ray mode are simplified representations.<br>
       Lighting: <a href="https://polyhaven.com/a/studio_small_08">Studio Small 08</a> by Sergej Majboroda, CC0. Resampled and exposure-adjusted.<br>
       Sources: <a href="https://www.audi-mediacenter.com/en/rs-7-sportback-38/technical-data">Audi MediaCenter</a> ·
       <a href="https://www.audi.com/en/high-performance-at-its-most-beautiful-the-audi-rs-7-sportback-and-the-rs-7-sportback-performance-12082/suspension-12093">Audi — suspension</a> ·
@@ -603,12 +604,11 @@ Object.values(parts).forEach(p => p.userData.base = p.position.clone());
 
 
 // ---------- Real 3D model (CC BY, Res1n) ----------
-let modelReady = false, modelFailed = false, useModel = false, spoilerRig = null, cabinHeadliner = null;
+let modelReady = false, modelFailed = false, useModel = false, spoilerRig = null;
 const drivetrain = ['engine', 'gearbox', 'shaft', 'diff', 'strut', 'battery'];
 const interiorMat = new T.MeshStandardMaterial({ color: 0x10131a, roughness: 0.78, envMapIntensity: 0.55 });
 const leatherMat = new T.MeshStandardMaterial({ color: 0x101014, roughness: 0.66, envMapIntensity: 0.6 });
 const seatMat = new T.MeshStandardMaterial({ color: new T.Color(0x292d34).convertSRGBToLinear(), roughness: 0.84, envMapIntensity: 0.45 });
-const cabinSatin = new T.MeshStandardMaterial({ color: 0x20242b, roughness: 0.62, metalness: 0.28, envMapIntensity: 0.55 });
 const chromeMat = new T.MeshStandardMaterial({ color: 0x9aa0aa, metalness: 1, roughness: 0.18, envMapIntensity: 1.4 });
 const sealMat = new T.MeshStandardMaterial({ color: 0x0a0a0c, roughness: 0.8 });
 const windowTrim = new T.MeshPhysicalMaterial({
@@ -820,56 +820,25 @@ function addWheelLiners(pivots, groups) {
   });
 }
 
-function buildCabinDetails(cabinGroup) {
-  if (!cabinGroup) return;
-  const trim = new T.MeshStandardMaterial({ color: 0x363d46, metalness: 0.55, roughness: 0.49, envMapIntensity: 0.68 });
-  const bezel = new T.MeshStandardMaterial({ color: 0x080a0f, roughness: 0.42, metalness: 0.18 });
-  const accent = new T.MeshBasicMaterial({ color: 0x648fc7 });
-  const patch = (w, h, d, material, position) => mesh(chamferedBox(w, h, d, Math.min(w, h, d) * 0.20), material, position);
-  const display = (kind, position, w, h, tilt) => {
-    const screen = document.createElement('canvas'); screen.width = 256; screen.height = 128;
-    const ctx = screen.getContext('2d');
-    ctx.fillStyle = '#080e15'; ctx.fillRect(0, 0, 256, 128);
-    ctx.fillStyle = '#243850'; ctx.fillRect(12, 15, 232, 3); ctx.fillRect(12, 106, 232, 1);
-    ctx.font = 'bold 27px system-ui'; ctx.fillStyle = '#dbe8f6';
-    if (kind === 'cluster') {
-      ctx.fillText('0', 24, 67);
-      ctx.font = '12px system-ui'; ctx.fillText('km/h', 24, 84);
-      for (let i = 0; i < 12; i++) {
-        ctx.fillStyle = i < 5 ? '#759ef1' : '#23354e';
-        ctx.fillRect(88 + i * 12, 78 - i * 3, 7, 11 + i * 3);
-      }
-    } else if (kind === 'media') {
-      ctx.fillText('Drive', 23, 61);
-      ctx.font = '15px system-ui'; ctx.fillStyle = '#8eb0d5'; ctx.fillText('Vehicle     Audio', 23, 87);
-    } else {
-      ctx.fillText('21°', 24, 72); ctx.fillText('21°', 175, 72);
-      ctx.fillStyle = '#4771a1'; ctx.fillRect(103, 56, 48, 6);
+// The donor GLB retains its original scene units. Use a fixed fit based on
+// the complete Sportback, not the smaller bounds of the extracted cabin.
+let cabinRoof;
+function installInterior(interior, donor) {
+  donor.rotation.y = PI / 2;
+  donor.scale.set(97, 97, 98);
+  donor.position.set(0.007, 0, 0);
+  const liner = donor.getObjectByName('CabinRoof');
+  cabinRoof = new T.Group();
+  donor.add(cabinRoof);
+  cabinRoof.add(liner);
+  donor.traverse(o => {
+    if (!o.isMesh) return;
+    o.receiveShadow = false;
+    if (o.material.name.includes('emissisve')) {
+      o.material.toneMapped = false;
     }
-    const texture = new T.CanvasTexture(screen); texture.encoding = T.sRGBEncoding;
-    const mount = new T.Group();
-    mount.position.set(...position);
-    mount.rotation.set(-Math.atan(tilt), -PI / 2, 0, 'YXZ');
-    const housing = patch(w, h, 0.024, bezel, [0, 0, 0]);
-    const face = new T.Mesh(new T.PlaneGeometry(w - 0.015, h - 0.015),
-      new T.MeshBasicMaterial({ map: texture, toneMapped: false }));
-    face.position.z = 0.014;
-    mount.add(housing, face); cabinGroup.add(mount);
-  };
-  display('cluster', [0.624, 0.949, -0.375], 0.305, 0.12, 0.32);
-  display('media', [0.49, 0.882, 0.02], 0.275, 0.145, 0.44);
-  display('climate', [0.504, 0.738, 0.02], 0.247, 0.104, 1.03);
-  cabinGroup.add(
-    patch(0.47, 0.042, 0.206, bezel, [0.193, 0.665, 0.015]),
-    patch(0.067, 0.052, 0.06, trim, [0.334, 0.708, -0.033]),
-    patch(0.032, 0.012, 0.39, trim, [0.669, 0.904, 0.373]),
-    patch(0.023, 0.005, 0.38, accent, [0.649, 0.889, 0.369])
-  );
-  const ventSlat = new T.BoxGeometry(0.013, 0.004, 0.118);
-  [-0.66, 0.25, 0.61].forEach(z => {
-    cabinGroup.add(patch(0.022, 0.037, 0.128, bezel, [0.661, 0.863, z]));
-    for (let i = 0; i < 3; i++) cabinGroup.add(mesh(ventSlat, trim, [0.646, 0.854 + i * 0.009, z]));
   });
+  interior.add(donor);
 }
 
 // ---------- Detailed drivetrain (shown in X-ray mode) ----------
@@ -1046,7 +1015,7 @@ function buildDrivetrain(fx, rx, hz, wr) {
   L('48 V battery', [rx - 0.62, 0.62, 0]);
 }
 
-function onModel(gltf) {
+function onModel(gltf, donor) {
   const root = gltf.scene, wrap = new T.Group(); wrap.add(root); scene.add(wrap);
   const box = new T.Box3(), sz = new T.Vector3(), ctr = new T.Vector3();
   wrap.updateMatrixWorld(true); box.setFromObject(wrap); box.getSize(sz);
@@ -1082,6 +1051,7 @@ function onModel(gltf) {
     // climb to the closest named ancestor and decide where the mesh lives
     let p = o, key = null;
     while (p) { if (/^(Spinner_|Caliper_|P_)/.test(p.name)) { key = p.name.replace(/_\d+$/, ''); break; } p = p.parent; }
+    if (key === 'P_interior') return;
     const wheel = key?.startsWith('Spinner_') ? pivByName[key.slice(8)] : null;
     if (wheel) {
       if (['chrome_brushed_brakedisc', 'metal_dark', 'metal_def'].includes(materialName)) return;
@@ -1094,8 +1064,6 @@ function onModel(gltf) {
     if (sideDoor && materialName === 'glass_dark') o.material = sideGlass;
     if ((sideDoor || key === 'P_shell') && (materialName === 'plasticGlossy' || materialName === 'plasticblack')) o.material = windowTrim;
     if (key === 'P_windshield' && o.material === realGlass) o.material = windshieldGlass;
-    if (key === 'P_interior' && materialName === 'interiorA') cabinHeadliner = o;
-    if (key === 'P_interior' && materialName === 'reflectB') o.material = cabinSatin;
     if (materialName === 'carnon' || (/^P_doorF/.test(key) && materialName === 'plasticGlossy')) applyCarbon(o);
     if (key === 'P_fbumper') {
       if (materialName === 'chrome') o.material = blackChrome;
@@ -1118,6 +1086,7 @@ function onModel(gltf) {
   const EX = { shell: [[0, 0.95, 0], 0.12], roof: [[0, 2.3, 0], 0.16], hood: [[0.8, 1.5, 0], 0.05], trunk: [[-0.9, 1.6, 0], 0.1], windshield: [[0.5, 1.9, 0], 0.14],
     doorF: [[0.3, 0.1, 1.6], 0], doorR: [[-0.3, 0.1, 1.6], 0.05], fender: [[0.25, 0.05, 1.15], 0.08], sill: [[0, -0.12, 1.05], 0.2],
     fbumper: [[1.4, -0.05, 0], 0.06], rbumper: [[-1.4, -0.05, 0], 0.1], headlight: [[1.05, 0.2, 0.35], 0.16], taillight: [[-1.05, 0.2, 0.3], 0.18], interior: [[0, 0, 0], 0] };
+  installInterior(grp('interior'), donor);
   Object.keys(groups).forEach(k => {
     const g = groups[k], base = k.replace(/[LR]$/, ''), e = EX[base] || [[0, 0.9, 0], 0.1];
     const bx = new T.Box3().setFromObject(g), cc = new T.Vector3(); bx.getCenter(cc);
@@ -1148,7 +1117,7 @@ function onModel(gltf) {
       installLampSweep(seg, false, k.endsWith('L') ? -1 : 1);
     }
   });
-  buildCabinDetails(groups.interior);
+
   buildSpoiler(groups.trunk);
   [paint, realGlass, chromeMat, blackM, sealMat, silverM, interiorMat, leatherMat].forEach(m => { m.userData.op = m.opacity; ghostMats.push(m); });
   useModel = true; modelReady = true;
@@ -1364,7 +1333,8 @@ function loadModel() {
   };
   window.MeshoptDecoder.ready.then(() => {
     const loader = new T.GLTFLoader().setMeshoptDecoder(window.MeshoptDecoder);
-    loader.load(Q.model, onModel, undefined, fail);
+    return Promise.all([loader.loadAsync(Q.model), loader.loadAsync('abt/cabin.glb?v=1')])
+      .then(([body, cabin]) => onModel(body, cabin.scene));
   }).catch(fail);
 }
 loadModel();
@@ -1571,7 +1541,7 @@ const inside = document.getElementById('inside');
 const inspectionButtons = [...inspectionOptions.querySelectorAll('[data-inspect]')];
 const inspectionShots = {
   engine: { position: new T.Vector3(3.35, 1.94, 1.66), target: new T.Vector3(1.69, 0.65, 0), blend: 0 },
-  cabin: { position: new T.Vector3(-0.57, 1.57, -0.31), target: new T.Vector3(0.62, 0.81, -0.12), blend: 0 },
+  cabin: { position: new T.Vector3(-.13, 1.115, -.34), target: new T.Vector3(.64, .895, -.15), blend: 0 },
 };
 let inspection = null;
 let cabinObstructions = [];
@@ -1731,7 +1701,6 @@ function frame(now) {
   inside.toggleAttribute('data-inspection', Boolean(inspection));
   if (inspection === 'cabin' && cabinObstructions.length === 0) {
     cabinObstructions = Object.values(parts).filter(part => part !== parts.m_interior && part.visible);
-    if (cabinHeadliner?.visible) cabinObstructions.push(cabinHeadliner);
     cabinObstructions.forEach(part => { part.visible = false; });
   } else if (inspection !== 'cabin' && cabinObstructions.length) {
     cabinObstructions.forEach(part => { part.visible = true; });
@@ -1772,6 +1741,10 @@ function frame(now) {
   drivetrain.forEach(k => { if (parts[k]) parts[k].visible = true; });
   if (useModel) {
     const xr = ex;
+    if (cabinRoof) {
+      // The ABT roof moves in metres, the lining in the donor's local units.
+      cabinRoof.position.y = inspection === 'cabin' ? 0 : parts.m_roof.position.y / cabinRoof.parent.scale.y;
+    }
     if (parts.m_undertray) parts.m_undertray.visible = xr < 0.04;
     if (dtGroup) dtGroup.visible = xr > 0.01 && inspection !== 'cabin';
     ghostMats.forEach(m => {
@@ -1849,6 +1822,9 @@ function frame(now) {
     shot.blend = T.MathUtils.lerp(shot.blend, name === inspection ? 1 : 0, Math.min(1, dt * 7));
     cP.lerp(shot.position, shot.blend); cL.lerp(shot.target, shot.blend);
   });
+  const cabinZoom = Math.min(.64, camera.aspect * Math.tan(camera.fov * PI / 360) / .69);
+  const zoom = T.MathUtils.lerp(1, cabinZoom, inspectionShots.cabin.blend);
+  if (camera.zoom !== zoom) { camera.zoom = zoom; camera.updateProjectionMatrix(); }
   camera.position.copy(cP); camera.lookAt(cL);
 
   // UI

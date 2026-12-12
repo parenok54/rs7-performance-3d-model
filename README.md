@@ -4,7 +4,7 @@ An interactive scroll-driven website built around a 3D model of the Audi RS 7 Sp
 
 | [Main Live Demo](https://parenok54.github.io/rs7-performance-3d-model/) | [Test Demo](https://parenok54.github.io/rs7-performance-3d-model/abt/) |
 | :---: | :---: |
-| Audi RS 7 Sportback performance | RS7-R ABT · Same interactive tour |
+| Audi RS 7 Sportback performance | RS7-R ABT · Ddiaz Design interior |
 
 <p align="center">
   <img src="images/front34.jpg" width="49%" alt="3D model, front three-quarter view" />
@@ -46,6 +46,8 @@ python -m http.server 8000
 ```
 
 ## Credits
+- Test Demo body adapted from [RS7-R+ABT](https://sketchfab.com/3d-models/rs7-rabt-ef38e725155f428aa2eb2cc55c1bcf9c) by RADMATTER12, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Test Demo cabin adapted from [2020 Audi RS7 Sportback](https://sketchfab.com/3d-models/2020-audi-rs7-sportback-61dd9575a8c645558aa912042af0cfc1) by [Ddiaz Design](https://sketchfab.com/ddiaz-design). The interior was extracted, compressed and fitted to the ABT body with a separate roof lining for X-ray mode. The adapted cabin and combined test model are licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) for noncommercial use.
 - 3D model: [“Audi RS7”](https://sketchfab.com/3d-models/audi-rs7-54001647c1084605aad7525370d93bb8) by [Pisano Industries](https://sketchfab.com/PisanoIndustries), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The model was simplified, split into parts, recoloured and animated.
 - Front headlights adapted from [“RS7-R+ABT”](https://sketchfab.com/3d-models/rs7-rabt-ef38e725155f428aa2eb2cc55c1bcf9c) by RADMATTER12, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The internal optics were fitted behind the original lenses and connected to the running light and indicator animations.
 - Engine audio model uses the tire dimensions and gear ratios in [Audi's RS 7 Sportback performance technical data](https://uploads.audi-mediacenter.com/system/production/car_motorizations/1371/file_en/7aec02a9f1cabe15f8d39f349a157b591647bf7e/eTD-Audi-RS7-Sportback-Performance-463kW_240613.pdf).

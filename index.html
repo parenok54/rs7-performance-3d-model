@@ -11,7 +11,7 @@
   * { box-sizing:border-box; margin:0; padding:0; }
   html, body { background:var(--bg); color:var(--fg); font-family:Montserrat, system-ui, sans-serif; font-weight:300; -webkit-font-smoothing:antialiased; }
   body { overflow-x:hidden; }
-  canvas#gl { position:fixed; inset:0; width:100vw; height:100vh; display:block; z-index:0; }
+  canvas#gl { position:fixed; inset:0; width:100vw; height:100vh; height:100dvh; display:block; z-index:0; }
   #story { height:800vh; position:relative; z-index:1; pointer-events:none; }
 
   header { position:fixed; top:0; left:0; right:0; z-index:8; display:flex; justify-content:space-between; align-items:center;
@@ -276,7 +276,7 @@ const MOBILE = qArg === 'low' || (qArg !== 'high' && (touch || /Android|iPhone|i
 const Q = MOBILE
   ? { model: 'car_c8v3_lite.js?v=lite-3', shadows: false, shadowMap: 0, prMax: Math.min(devicePixelRatio, 1.8), prMin: 0.95, seg: 1 }
   : { model: 'car_c8v3.js?v=c8-3', shadows: true, shadowMap: 4096, prMax: Math.min(Math.max(devicePixelRatio, 1.5), 2), prMin: Math.min(devicePixelRatio, 1), seg: 2 };
-const renderScaleLimit = () => MOBILE ? Math.min(Q.prMax, Math.sqrt(1050000 / (innerWidth * innerHeight))) : Q.prMax;
+const renderScaleLimit = () => MOBILE ? Math.min(Q.prMax, Math.sqrt(1050000 / (canvas.clientWidth * canvas.clientHeight))) : Q.prMax;
 let renderer;
 try { renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { document.getElementById('err').style.display = 'flex'; return; }
 let pr = renderScaleLimit();
@@ -1515,6 +1515,7 @@ const keys = [
   [0.88, [-1.2, 0.5, 3.4], [-1.4, 0.4, 0.9]],
   [1.00, [0.2, 1.7, 8.4], [0, 0.6, 0]],
 ].map(([p, a, b]) => ({ p, P: new T.Vector3(...a), L: new T.Vector3(...b) }));
+const portraitHero = new T.Vector3(6.15, 2.24, 5.35);
 const cP = new T.Vector3(), cL = new T.Vector3();
 function camAt(p) {
   let i = 0; while (i < keys.length - 2 && p > keys[i + 1].p) i++;
@@ -1573,18 +1574,28 @@ addEventListener('touchstart', e => { down = true; lx = e.touches[0].clientX; },
 addEventListener('touchmove', e => { if (!down) return; const x = e.touches[0].clientX; vel = (x - lx) * 0.01; drag += vel; lx = x; }, { passive: true });
 addEventListener('touchend', () => down = false);
 
+let viewWidth = 0, viewHeight = 0;
 function resize() {
+  const width = canvas.clientWidth, height = canvas.clientHeight;
+  if (!width || !height || (width === viewWidth && height === viewHeight)) return;
+  viewWidth = width;
+  viewHeight = height;
   const limit = renderScaleLimit();
   if (pr > limit) { pr = limit; renderer.setPixelRatio(pr); }
-  renderer.setSize(innerWidth, innerHeight, false);
-  camera.aspect = innerWidth / innerHeight;
+  renderer.setSize(width, height, false);
+  camera.aspect = width / height;
   const longEdge = MOBILE ? 320 : 512;
   reflection.setSize(Math.round(longEdge * Math.min(1, camera.aspect)),
     Math.round(longEdge * Math.min(1, 1 / camera.aspect)));
-  camera.fov = camera.aspect < 1 ? 48 : 36;
+  // Hold the horizontal framing steady when the browser toolbar retracts.
+  const portraitAspect = 0.5 + Math.max(0, camera.aspect - 0.58) * 0.5 / 0.42;
+  camera.fov = camera.aspect < 1
+    ? T.MathUtils.radToDeg(2 * Math.atan(Math.tan(24 * PI / 180) * portraitAspect / camera.aspect))
+    : 36;
+  ceilingLight.visible = camera.aspect >= 1;
   camera.updateProjectionMatrix();
 }
-addEventListener('resize', resize); resize();
+resize();
 
 // intro
 const introEl = document.getElementById('intro'), introBar = document.getElementById('introBar');
@@ -1657,6 +1668,7 @@ function frame(now) {
   const staticView = MOBILE && wake === 1 && !down && Math.abs(target - cur) < 0.001 &&
     (cur < 0.55 || cur > 0.74) && cur < 0.9;
   if (staticView && now - lastRender < 32) return;
+  resize();
   lastRender = now;
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05), t = clock.elapsedTime;
   if (!staticView) adapt(raw);
@@ -1767,8 +1779,14 @@ function frame(now) {
   rim.intensity = 1.45 + tun * 2.1;
 
   camAt(p);
-  if (camera.aspect < 1) cP.sub(cL).multiplyScalar(1.75 - camera.aspect * 0.55).add(cL);
-  cP.x += ptr.x * 0.5; cP.y -= ptr.y * 0.3;
+  if (camera.aspect < 1) {
+    // Keep the opening three-quarter view until the transition to Design.
+    const hero = 1 - ss(0.05, 0.12, p);
+    cP.lerp(portraitHero, hero);
+    cL.y = T.MathUtils.lerp(cL.y, 0.6, hero);
+    cP.sub(cL).multiplyScalar(1.75 - Math.max(0.58, camera.aspect) * 0.55).add(cL);
+  }
+  if (!touch) { cP.x += ptr.x * 0.5; cP.y -= ptr.y * 0.3; }
   cP.multiplyScalar(1 + (1 - w) * 0.18);
   Object.entries(inspectionShots).forEach(([name, shot]) => {
     shot.blend = T.MathUtils.lerp(shot.blend, name === inspection ? 1 : 0, Math.min(1, dt * 7));

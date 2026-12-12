@@ -1114,15 +1114,36 @@ function buildSpoiler(g) {
     const e = edges.get(key); if (e) e.n++; else edges.set(key, { n: 1, a, b });
   }));
   const below = (p, depth) => new T.Vector3(p.x, p.y - depth, p.z);
+  // Keep the painted outline flush when stowed. Roll the lower edge inward
+  // and taper the trailing edge, retaining full depth around the lift pins.
+  const center = bounds.getCenter(new T.Vector3());
+  function underside(p) {
+    const taper = T.MathUtils.smoothstep(mountX - p.x, 0.025, mountX - bounds.min.x);
+    return new T.Vector3(
+      T.MathUtils.lerp(p.x, center.x, 0.055),
+      p.y - thickness + 0.007 * taper,
+      T.MathUtils.lerp(p.z, center.z, 0.009)
+    );
+  }
   const pocketDepth = 0.041;
   edges.forEach(({ n, a, b }) => {
     if (n !== 1) return;
-    skin.push(a, b, below(b, thickness), a, below(b, thickness), below(a, thickness));
+    const innerA = underside(a), innerB = underside(b);
+    let prevA = a, prevB = b;
+    for (const [inset, drop] of [[0.08, 0.52], [0.38, 0.85], [1, 1]]) {
+      const nextA = a.clone().lerp(innerA, inset);
+      const nextB = b.clone().lerp(innerB, inset);
+      nextA.y = T.MathUtils.lerp(a.y, innerA.y, drop);
+      nextB.y = T.MathUtils.lerp(b.y, innerB.y, drop);
+      skin.push(prevA, prevB, nextB, prevA, nextB, nextA);
+      prevA = nextA;
+      prevB = nextB;
+    }
     const upperA = below(a, 0.004), upperB = below(b, 0.004);
     pocketWalls.push(upperB, upperA, below(a, pocketDepth), upperB, below(a, pocketDepth), below(b, pocketDepth));
   });
   const wallCount = skin.length;
-  bladeTris.forEach(tr => [2, 1, 0].forEach(k => skin.push(below(pos[tr[k]], thickness))));
+  bladeTris.forEach(tr => [2, 1, 0].forEach(k => skin.push(underside(pos[tr[k]]))));
   const skinGeo = new T.BufferGeometry().setFromPoints(skin); skinGeo.computeVertexNormals();
   skinGeo.addGroup(0, wallCount, 0); skinGeo.addGroup(wallCount, skin.length - wallCount, 1);
   const liner = new T.MeshStandardMaterial({ color: 0x090b0e, roughness: 0.82, envMapIntensity: 0.45, side: T.DoubleSide });
@@ -1163,11 +1184,19 @@ function buildSpoiler(g) {
   const baseX = mountX - run, baseY = mountY - rise;
   recess.add(mesh(new T.BoxGeometry(0.027, 0.012, mountZ * 2 + 0.045), armMat, [baseX, baseY - 0.012, 0]));
   const linkGeo = chamferedBox(length, 0.012, 0.008, 0.002);
-  const pinGeo = new T.CylinderGeometry(pinRadius, pinRadius, pinWidth, 10).rotateX(PI / 2);
+  const pinGeo = new T.CylinderGeometry(pinRadius, pinRadius, pinWidth, 24).rotateX(PI / 2);
+  const hubGeo = new T.CylinderGeometry(0.006, 0.006, 0.002, 16).rotateX(PI / 2);
+  const socketGeo = new T.CylinderGeometry(0.003, 0.003, 0.0024, 6).rotateX(PI / 2);
   const arms = [-mountZ, mountZ].map(z => {
     const arm = new T.Group(); arm.position.set(baseX, baseY, z); recess.add(arm);
     arm.add(mesh(linkGeo, armMat, [length / 2, 0, -0.009]), mesh(linkGeo, armMat, [length / 2, 0, 0.009]));
     arm.add(mesh(pinGeo, pinMat, [0, 0, 0]), mesh(pinGeo, pinMat, [length, 0, 0]));
+    for (const x of [0, length]) {
+      for (const side of [-1, 1]) {
+        const end = side * pinWidth / 2;
+        arm.add(mesh(hubGeo, armMat, [x, 0, end]), mesh(socketGeo, liner, [x, 0, end]));
+      }
+    }
     pivot.add(mesh(chamferedBox(0.034, 0.010, 0.038, 0.0025), armMat, [0, 0.012, z]));
     return arm;
   });

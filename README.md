@@ -15,6 +15,16 @@ Choose **Explore cabin** in Overview or below the specifications in the main dem
 </p>
 
 <details>
+<summary>ABT tyre detail · Before and after</summary>
+
+| Before | After |
+| --- | --- |
+| ![Original front tyre](images/tyre-before.png) | ![Embossed lettering and tread shading](images/tyre-after.png) |
+
+Front wheel shown pulled out for inspection on the mobile model. All four tyres share a procedural rubber texture. The original tread geometry is unchanged.
+</details>
+
+<details>
 <summary>Original RS 7 · Test Demo</summary>
 <p align="center">
   <img src="images/front34.jpg" width="49%" alt="3D model, front three-quarter view" />

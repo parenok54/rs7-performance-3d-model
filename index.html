@@ -796,6 +796,98 @@ function chamferedBox(width, height, depth, bevel) {
   }).translate(0, 0, bevel - depth / 2);
 }
 
+// Shared mould for all four tyres. Mid-grey is the rubber surface, pale relief
+// catches the light and the darker mould lines sit below the sidewall.
+function tyreMaterial() {
+  const canvas = document.createElement('canvas');
+  const size = canvas.width = canvas.height = 1024;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#898989';
+  ctx.fillRect(0, 0, size, size);
+  ctx.translate(size/2, size/2);
+  function rib(radius, width, shade) {
+    ctx.strokeStyle = shade;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, 2*PI);
+    ctx.stroke();
+  }
+  rib(412, 4, '#555');
+  rib(418, 3, '#bcbcbc');
+  rib(425, 1, '#555');
+  rib(472, 2, '#555');
+  rib(476, 2, '#bbb');
+  rib(481, 1, '#777');
+  function emboss(text, angle, radius, height, spacing) {
+    ctx.save();
+    ctx.font = 'bold ' + height + 'px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ccc';
+    const advances = Array.from(text, c => (ctx.measureText(c).width + spacing)/radius);
+    ctx.rotate(angle - advances.reduce((a,b) => a+b, 0)/2);
+    advances.forEach((step,i) => {
+      ctx.rotate(step/2);
+      ctx.fillText(text[i], 0, -radius);
+      ctx.rotate(step/2);
+    });
+    ctx.restore();
+  }
+  for (const angle of [0, PI]) {
+    emboss('SPORT  CONTACT', angle, 449, 33, 3);
+    emboss('285/30 ZR22', angle + PI/2, 456, 22, 2);
+    emboss('RADIAL   ·   TUBELESS', angle + PI/2, 436, 11, 2);
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.rotate(angle + side*.79);
+      for (let j=0; j<32; j++) {
+        ctx.rotate(.006 * side);
+        ctx.fillStyle = j%2 ? '#707070' : '#ababab';
+        ctx.fillRect(0, -467, 1.5, 36);
+      }
+      ctx.restore();
+    }
+  }
+  const pixels = ctx.getImageData(0, 0, size, size);
+  let seed = 712;
+  for (let i=0; i<pixels.data.length; i+=4) {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    const value = pixels.data[i] + (seed >>> 27) - 16;
+    pixels.data[i] = pixels.data[i+1] = pixels.data[i+2] = value;
+  }
+  ctx.putImageData(pixels, 0, 0);
+  const mould = new T.CanvasTexture(canvas);
+  mould.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  return new T.MeshStandardMaterial({
+    color: 0x101215, map: mould, bumpMap: mould, bumpScale: .0015,
+    vertexColors: true, roughness: .79, envMapIntensity: .42, side: T.DoubleSide
+  });
+}
+
+function finishTyre(o, wheel, material) {
+  // ABT's Meshopt primitives share a wheel-local XY origin. Mirror the
+  // projection on the left so the lettering reads from outside either wheel.
+  const geo = o.geometry, pos = geo.attributes.position;
+  const scale = pos.normalized ? 1/32767 : 1;
+  const side = Math.sign(wheel.c.z);
+  const uv = new Uint16Array(pos.count*2);
+  const colors = new Uint8Array(pos.count*3);
+  for (let i=0; i<pos.count; i++) {
+    const x = pos.getX(i)*scale, y = pos.getY(i)*scale;
+    const z = Math.abs(pos.getZ(i)*scale) / (wheel.front ? .3844 : .4536);
+    uv[2*i] = Math.round((.5 + side*x*.497)*65535);
+    uv[2*i+1] = Math.round((.5 + y*.497)*65535);
+    // Shade the existing grooves relative to the curved tread crown.
+    const crown = .999 - .019*z*z;
+    const depth = T.MathUtils.smoothstep(crown - Math.hypot(x,y), .002, .008);
+    const tread = 1 - T.MathUtils.smoothstep(z, .85, .97);
+    colors.fill(Math.round(255*(1 - .78*depth*tread)), 3*i, 3*i+3);
+  }
+  geo.setAttribute('uv', new T.BufferAttribute(uv, 2, true));
+  geo.setAttribute('color', new T.BufferAttribute(colors, 3, true));
+  o.material = material;
+}
+
 function brakeRotorGeometry(radius, holeColumns) {
   const circle = (path, x, y, r, sides, sign = 1) => {
     for (let i = 0; i < sides; i++) {
@@ -1135,6 +1227,7 @@ function buildDrivetrain(fx, rx, hz, wr) {
 }
 
 function onModel(gltf, donor) {
+  const tyre = tyreMaterial();
   const root = gltf.scene, wrap = new T.Group(); wrap.add(root); scene.add(wrap);
   const box = new T.Box3(), sz = new T.Vector3(), ctr = new T.Vector3();
   wrap.updateMatrixWorld(true); box.setFromObject(wrap); box.getSize(sz);
@@ -1173,6 +1266,7 @@ function onModel(gltf, donor) {
     if (key === 'P_interior') return;
     const wheel = key?.startsWith('Spinner_') ? pivByName[key.slice(8)] : null;
     if (wheel) {
+      if (materialName === 'tire') finishTyre(o, wheel, tyre);
       // The two small off-centre rimDark primitives are the old rotating brake blocks.
       if (materialName === 'rimDark' && o.geometry.attributes.position.count <= 72) return;
       if (['chrome_brushed_brakedisc', 'metal_dark', 'metal_def'].includes(materialName)) return;

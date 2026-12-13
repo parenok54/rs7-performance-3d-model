@@ -462,13 +462,13 @@ const caliperMat = new T.MeshPhysicalMaterial({ color: 0x800205, metalness: 0.22
 const drl = new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xdfe8ff, emissiveIntensity: 0 });
 const tailMat = new T.MeshStandardMaterial({ color: 0x300004, emissive: 0xff0400, emissiveIntensity: 0 });
 // smoked red outer lens: translucent, so the LED blades and reflector inside stay visible
-const tailLens = new T.MeshPhysicalMaterial({ color: 0x240204, emissive: 0x550300, emissiveIntensity: 0, metalness: 0, roughness: 0.08, clearcoat: 0.85, clearcoatRoughness: 0.08, envMapIntensity: 1.25, transparent: true, opacity: 0.45, depthWrite: false });
+const tailLens = new T.MeshPhysicalMaterial({ color: 0x100102, emissive: 0x280001, emissiveIntensity: 0, metalness: 0, roughness: 0.08, clearcoat: 0.85, clearcoatRoughness: 0.08, envMapIntensity: .72, transparent: true, opacity: 0.36, depthWrite: false });
 // lower segmented LED row (separate so it can glow a little softer than the blades)
-const tailSeg = new T.MeshStandardMaterial({ color: 0x2a0003, emissive: 0xff0300, emissiveIntensity: 0, roughness: 0.5 });
+const tailSeg = new T.MeshStandardMaterial({ color: 0x170001, emissive: 0xff0002, emissiveIntensity: 0, roughness: 0.5 });
 // dark chrome reflector behind the LEDs
 const lampHousing = new T.MeshStandardMaterial({ color: 0x1b1d22, metalness: 1, roughness: 0.22, envMapIntensity: 1.1 });
 const drlStrip = new T.MeshStandardMaterial({ color: 0xb0b7c0, roughness: 0.38, emissive: 0xeef4ff, emissiveIntensity: 0 });
-const lensGlow = new T.MeshPhysicalMaterial({ color: 0x414a58, emissive: 0xdbe6ff, emissiveIntensity: 0, metalness: 0.1, roughness: 0.12, clearcoat: 0.9, clearcoatRoughness: 0.07 });
+const lensGlow = new T.MeshPhysicalMaterial({ color: 0x070e18, emissive: 0xdbe6ff, emissiveIntensity: 0, metalness: 0.1, roughness: 0.12, clearcoat: 0.9, clearcoatRoughness: 0.07 });
 const metal = new T.MeshStandardMaterial({ color: 0x9ca2ad, metalness: 0.85, roughness: 0.32, envMapIntensity: 1.2 });
 const copper = new T.MeshStandardMaterial({ color: 0xb87344, metalness: 0.9, roughness: 0.3 });
 const dark = new T.MeshStandardMaterial({ color: 0x1a1c22, metalness: 0.6, roughness: 0.4 });
@@ -744,34 +744,71 @@ function applyCarbon(o) {
 }
 
 const signalPhase = { value: -1 };
-const matrixPhase = { value: 1 };
-function installLampSweep(o, front, side) {
+const matrixPhase = { value: 0 };
+const rearPhase = { value: 0 };
+const beamPhase = { value: 0 };
+// Each lamp uses its own local bounds. The first coordinate always runs from
+// the grille (or boot lid) towards the wing, even when the car is exploded.
+const lampEffects = {
+  running: `
+    float lit = smoothstep(cell, cell + .085, matrixPhase);
+    float edge = smoothstep(.0, .25, min(vLamp.y, 1.0 - vLamp.y));
+    totalEmissiveRadiance *= lit * (.55 + .45 * edge);
+    diffuseColor.rgb *= .15 + .85 * lit;
+  `,
+  projector: `
+    // Two upper projectors and a lower bank of recessed reflectors.
+    vec2 p = vec2(vLamp.x, vLamp.y * .376);
+    vec2 a = (p - vec2(.468,.288)) / vec2(.053,.046);
+    vec2 b = (p - vec2(.747,.326)) / vec2(.057,.046);
+    float r = min(length(a), length(b));
+    float core = 1.0 - smoothstep(.12, .87, r);
+    float rim = 1.0 - smoothstep(.04,.16, abs(r - .88));
+    float lower = 1.0 - smoothstep(.018,.065,abs(p.y - .073 - p.x*.044));
+    float facing = max(0.0, dot(normal, normalize(vViewPosition)));
+    float power = smoothstep(cell, cell + .14, beamPhase);
+    vec3 lens = vec3(.024,.053,.096) + vec3(.18,.42,.85) * rim;
+    vec3 light = vec3(.78,.91,1.0) * (3.8*core + .78*lower) * facing;
+    totalEmissiveRadiance = power * (lens + light);
+  `,
+  rear: `
+    float lit = smoothstep(cell, cell + .12, rearPhase);
+    float band = smoothstep(.02,.36,vLamp.y) * (1.0 - smoothstep(.75,1.0,vLamp.y));
+    totalEmissiveRadiance *= lit * (.2 + .92*band);
+  `,
+  indicator: ''
+};
+function installLampSweep(o, role, side) {
   const pos = o.geometry.attributes.position;
-  const distances = new Float32Array(pos.count);
-  let min = Infinity, max = -Infinity;
+  const uv = new Float32Array(pos.count * 2);
+  let left = Infinity, right = -Infinity, low = Infinity, high = -Infinity;
   for (let i = 0; i < pos.count; i++) {
-    distances[i] = side * pos.getZ(i);
-    min = Math.min(min, distances[i]);
-    max = Math.max(max, distances[i]);
+    const x = side * pos.getZ(i), y = pos.getY(i);
+    left = Math.min(left,x); right = Math.max(right,x);
+    low = Math.min(low,y); high = Math.max(high,y);
   }
-  for (let i = 0; i < pos.count; i++) distances[i] = (distances[i] - min) / (max - min || 1);
-  o.geometry.setAttribute('lampDistance', new T.BufferAttribute(distances, 1));
+  for (let i = 0; i < pos.count; i++) {
+    uv[2*i] = (side * pos.getZ(i) - left) / (right - left || 1);
+    uv[2*i+1] = (pos.getY(i) - low) / (high - low || 1);
+  }
+  o.geometry.setAttribute('lampUV', new T.BufferAttribute(uv, 2));
   const mat = o.material;
-  mat.customProgramCacheKey = () => front ? 'matrix-drl' : 'rear-indicator';
+  mat.customProgramCacheKey = () => 'abt-' + role;
   mat.onBeforeCompile = shader => {
-    shader.uniforms.signalPhase = signalPhase;
-    shader.uniforms.matrixPhase = matrixPhase;
-    shader.vertexShader = 'attribute float lampDistance; varying float vLamp;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLamp = lampDistance;');
-    shader.fragmentShader = 'uniform float signalPhase, matrixPhase; varying float vLamp;\n' +
+    Object.assign(shader.uniforms, {signalPhase, matrixPhase, rearPhase, beamPhase});
+    shader.vertexShader = 'attribute vec2 lampUV; varying vec2 vLamp;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLamp = lampUV;');
+    shader.fragmentShader = 'uniform float signalPhase, matrixPhase, rearPhase, beamPhase; varying vec2 vLamp;\n' +
       shader.fragmentShader.replace('#include <emissivemap_fragment>', `
         #include <emissivemap_fragment>
-        float segment = floor(min(vLamp, 0.999) * 12.0) / 12.0;
-        ${front ? 'totalEmissiveRadiance *= smoothstep(segment, segment + 0.08, matrixPhase);' : ''}
-        if (signalPhase >= 0.0) {
-          totalEmissiveRadiance = vec3(2.6, 0.32, 0.003) * smoothstep(segment, segment + 0.06, signalPhase);
-          diffuseColor.rgb *= 0.15;
-        }
+        float cell = floor(min(vLamp.x, .999) * 12.0) / 12.0;
+        ${lampEffects[role]}
+        ${role === 'running' || role === 'indicator' ? `
+          if (signalPhase >= 0.0) {
+            float amber = smoothstep(cell, cell + .08, signalPhase);
+            totalEmissiveRadiance = vec3(2.7,.275,.002) * amber;
+            diffuseColor.rgb *= .06;
+          }` : ''}
       `);
   };
 }
@@ -1285,10 +1322,20 @@ function onModel(gltf, donor) {
       if (['plasticBB', 'plasticGlossy', 'metal_dark', 'black'].includes(materialName)) o.material = grille;
     }
     if (/^P_headlight/.test(key) && materialName === 'metal_dark') o.material = lampHousing;
-    if (/^P_headlight/.test(key) && materialName === 'drlseg') installLampSweep(o, true, key.endsWith('L') ? -1 : 1);
+    if (/^P_headlight/.test(key) && materialName === 'drlseg') installLampSweep(o, 'running', key.endsWith('L') ? -1 : 1);
+    if (/^P_headlight/.test(key) && materialName === 'ledBlue') {
+      o.material = lensGlow;
+      installLampSweep(o, 'projector', key.endsWith('L') ? -1 : 1);
+    }
     if (/^P_taillight/.test(key) && materialName === 'glass_orange') {
-      o.material = indicator;
-      installLampSweep(o, false, key.endsWith('L') ? -1 : 1);
+      // The ABT export also labels the full-width red light bar as orange.
+      const bounds = new T.Box3().setFromObject(o);
+      if (bounds.min.z < 0 && bounds.max.z > 0) {
+        o.material = tailMat;
+      } else {
+        o.material = indicator;
+        installLampSweep(o, 'indicator', key.endsWith('L') ? -1 : 1);
+      }
     }
     target.attach(o);
   });
@@ -1317,7 +1364,7 @@ function onModel(gltf, donor) {
   const avg = (a, f) => a.reduce((t, p) => t + f(p), 0) / a.length;
   buildDrivetrain(avg(fr, p => p.c.x), avg(rr, p => p.c.x), avg(pivots, p => Math.abs(p.c.z)), avg(pivots, p => p.c.y));
   // lamp covers: clear polycarbonate instead of the tinted body glass, so the LEDs show through
-  const clearLens = new T.MeshPhysicalMaterial({ color: 0x9da9bb, transparent: true, opacity: 0.13, roughness: 0.07, metalness: 0, clearcoat: 0.85, clearcoatRoughness: 0.06, envMapIntensity: 1.2, depthWrite: false });
+  const clearLens = new T.MeshPhysicalMaterial({ color: 0x243347, transparent: true, opacity: 0.1, roughness: 0.07, metalness: 0, clearcoat: 0.85, clearcoatRoughness: 0.06, envMapIntensity: 1.2, depthWrite: false });
   ['headlightL', 'headlightR', 'taillightL', 'taillightR'].forEach(k => { const g = groups[k]; if (g) g.traverse(o => { if (o.isMesh && o.material === realGlass) o.material = clearLens; }); });
   // tail lamps: dark chrome reflector instead of bright chrome, segmented row gets its own material
   // (the segmented row is the densest red-LED mesh in each lamp; picked by rank, not a fixed vertex count, so it works for the phone model too)
@@ -1329,7 +1376,7 @@ function onModel(gltf, donor) {
     });
     if (seg) {
       seg.material = tailSeg;
-      installLampSweep(seg, false, k.endsWith('L') ? -1 : 1);
+      installLampSweep(seg, 'rear', k.endsWith('L') ? -1 : 1);
     }
   });
 
@@ -2034,14 +2081,16 @@ function frame(now) {
   if (elapsed >= 0 && elapsed < 1.24) {
     signalPhase.value = cycle > 0.52 ? 0 : Math.min(1, cycle / 0.4);
   }
-  matrixPhase.value = ss(1.24, 1.82, sinceStart);
+  rearPhase.value = 1.05 * ss(.12, .92, sinceStart);
+  matrixPhase.value = ss(1.24, 1.93, sinceStart);
+  beamPhase.value = 1.08 * ss(1.72, 2.36, sinceStart);
   const lamp = ss(1.24, 1.55, sinceStart), tail = ss(0.15, 0.65, sinceStart);
   renderer.toneMappingExposure = 0.95 * w;
   drl.emissiveIntensity = 2.4 * lamp;
-  tailMat.emissiveIntensity = 0.95 * tail;
-  beams.forEach(b => b.intensity = 3.8 * lamp);
-  drlStrip.emissiveIntensity = 2.4 * lamp; lensGlow.emissiveIntensity = 0.48 * lamp;
-  tailLens.emissiveIntensity = 0.18 * tail; tailSeg.emissiveIntensity = 0.63 * tail;
+  tailMat.emissiveIntensity = 0.67 * tail;
+  beams.forEach(b => b.intensity = 3.8 * ss(1.82,2.36,sinceStart));
+  drlStrip.emissiveIntensity = 1.55 * lamp;
+  tailLens.emissiveIntensity = 0.09 * tail; tailSeg.emissiveIntensity = 1.06 * tail;
   tailBar.scale.z = Math.max(0.001, ss(0.5, 0.9, wake));
 
   Object.values(parts).forEach(o => { const d = o.userData.delay || 0; const e = d ? ss(d, 1, ex) : ex; o.position.copy(o.userData.base).addScaledVector(o.userData.ex, e); });

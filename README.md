@@ -15,6 +15,16 @@ Choose **Explore cabin** in Overview or below the specifications in the main dem
 </p>
 
 <details>
+<summary>ABT lighting · Projectors and indicators</summary>
+
+| Front projectors | Rear indicator mid-sweep |
+| --- | --- |
+| ![White running lights and projector lenses](images/abt-headlight.png) | ![Amber indicator below the red light bar](images/abt-indicator.png) |
+
+Select **Indicators** in the Design section to replay the two outward sweeps.
+</details>
+
+<details>
 <summary>ABT tyre detail · Before and after</summary>
 
 | Before | After |

@@ -440,7 +440,7 @@ const rubber = new T.MeshStandardMaterial({ color: 0x08090b, roughness: 0.93, en
 const rimMat = new T.MeshStandardMaterial({ color: 0x090a0c, metalness: 0.8, roughness: 0.34, envMapIntensity: 0.70, side: T.DoubleSide });
 const rimFace = new T.MeshStandardMaterial({ color: 0x22252a, metalness: 0.83, roughness: 0.29, envMapIntensity: 0.75, side: T.DoubleSide });
 const discMat = new T.MeshStandardMaterial({ color: 0x050506, metalness: 0.42, roughness: 0.63, envMapIntensity: 0.32 });
-const caliperMat = new T.MeshPhysicalMaterial({ color: 0xa30406, metalness: 0.12, roughness: 0.39, clearcoat: 0.62, clearcoatRoughness: 0.14 });
+const caliperMat = new T.MeshPhysicalMaterial({ color: 0x800205, metalness: 0.22, roughness: 0.39, clearcoat: 0.62, clearcoatRoughness: 0.14 });
 const drl = new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xdfe8ff, emissiveIntensity: 0 });
 const tailMat = new T.MeshStandardMaterial({ color: 0x300004, emissive: 0xff0400, emissiveIntensity: 0 });
 // smoked red outer lens: translucent, so the LED blades and reflector inside stay visible
@@ -789,13 +789,13 @@ function brakeRotorGeometry(radius, holeColumns) {
     path.closePath();
     return path;
   };
-  const ring = circle(new T.Shape(), 0, 0, radius, 96, -1);
+  const ring = circle(new T.Shape(), 0, 0, radius, 128, -1);
   ring.holes.push(circle(new T.Path(), 0, 0, radius * 0.55, 64));
   for (let column = 0; column < holeColumns; column++) {
     for (let row = 0; row < 4; row++) {
-      const angle = 2 * PI * column / holeColumns + row * 0.057;
-      const r = radius * (0.67 + row * 0.086);
-      ring.holes.push(circle(new T.Path(), r * Math.cos(angle), r * Math.sin(angle), 0.0042, 8));
+      const angle = 2 * PI * column / holeColumns + row * .033 + row * row * .009;
+      const r = radius * (0.657 + row * 0.089);
+      ring.holes.push(circle(new T.Path(), r * Math.cos(angle), r * Math.sin(angle), 0.0036, 10));
     }
   }
   const geo = new T.ExtrudeGeometry(ring, { depth: 0.025, bevelEnabled: false }).translate(0, 0, -0.0125);
@@ -808,7 +808,7 @@ function brakeRotorGeometry(radius, holeColumns) {
 
 function installModelBrakes(pivots) {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 384;
+  canvas.width = canvas.height = 512;
   const ctx = canvas.getContext('2d');
   const scratch = ctx.createImageData(canvas.width, canvas.height);
   const center = canvas.width / 2;
@@ -817,41 +817,89 @@ function installModelBrakes(pivots) {
     for (let x = 0; x < canvas.width; x++) {
       grain = (1664525 * grain + 1013904223) >>> 0;
       const r = Math.hypot(x - center, y - center);
-      const shade = 126 + 10 * Math.sin(r * 1.42) + 6 * Math.sin(r * 0.36) + 12 * (grain / 4294967296 - 0.5);
+      const shade = 155 + 6 * Math.sin(r * 2.53) + 4 * Math.sin(r * 0.75) + 31 * (grain / 4294967296 - 0.5);
       const pixel = (y * canvas.width + x) * 4;
-      scratch.data.set([shade + 1, shade, shade - 2, 255], pixel);
+      scratch.data.set([shade, shade + 1, shade + 3, 255], pixel);
     }
   }
   ctx.putImageData(scratch, 0, 0);
   const surface = new T.CanvasTexture(canvas);
   surface.encoding = T.sRGBEncoding;
   surface.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-  const brakeFace = new T.MeshStandardMaterial({ map: surface, color: 0x111214, roughness: 0.65, metalness: 0.48, envMapIntensity: 0.26 });
+  const brakeFace = new T.MeshStandardMaterial({ map: surface, color: 0x323438, roughness: 0.47, metalness: 0.68, envMapIntensity: 0.5 });
   const ceramicEdge = new T.MeshStandardMaterial({ color: 0x030304, roughness: 0.83, metalness: 0.10, envMapIntensity: 0.28 });
   const hatMaterial = new T.MeshStandardMaterial({ color: 0x060708, roughness: 0.56, metalness: 0.64, envMapIntensity: 0.34 });
-  const ventInterior = new T.MeshBasicMaterial({ color: 0x101112, side: T.DoubleSide, toneMapped: false });
-  const sizes = [[0.220, 12], [0.185, 10]].map(([radius, columns]) => {
+  const ventInterior = new T.MeshBasicMaterial({ color: 0x010101, side: T.DoubleSide, toneMapped: false });
+  const sizes = [[0.220, 22], [0.185, 18]].map(([radius, columns]) => {
     const hat = new T.LatheGeometry([
-      [0, -0.014], [radius * 0.58, -0.014], [radius * 0.58, 0.01],
-      [radius * 0.49, 0.014], [0.084, 0.032], [0, 0.032],
+      [0, -0.014], [radius * 0.58, -0.014], [radius * 0.58, 0.014],
+      [radius * 0.49, 0.016], [0.078, 0.028], [0, 0.028],
     ].map(point => new T.Vector2(...point)), 48).rotateX(PI / 2);
     const vent = new T.RingGeometry(radius * 0.55, radius * 0.97, 96);
     return { ring: brakeRotorGeometry(radius, columns), hat, vent };
   });
-  const bobbin = new T.CylinderGeometry(0.006, 0.006, 0.004, 8).rotateX(PI / 2);
-  pivots.forEach(({ spin, front, c }) => {
+  const hardware = new T.MeshStandardMaterial({color:0x414347, metalness:.8, roughness:.34});
+  const bobbin = new T.LatheGeometry([[0,.001],[.003,.001],[.003,.004],[.005,.004],[.006,.003],[.006,0]]
+    .reverse().map(p=>new T.Vector2(...p)), 10).rotateX(PI/2);
+  // The bridge clears the outer lip. The raised face sits between rotor and spokes.
+  const outline = new T.Shape();
+  outline.moveTo(.139,-.085);
+  outline.lineTo(.165,-.107);
+  outline.lineTo(.2,-.102);
+  outline.quadraticCurveTo(.251,0,.2,.102);
+  outline.lineTo(.165,.107);
+  outline.lineTo(.139,.085);
+  outline.lineTo(.149,.042);
+  outline.lineTo(.149,-.042);
+  outline.closePath();
+  const housing = new T.ExtrudeGeometry(outline, {depth:.017, bevelSize:.005, bevelThickness:.005, bevelSegments:3});
+  const arc = new T.Shape()
+    .moveTo(.209,-.088).quadraticCurveTo(.244,0,.209,.088)
+    .lineTo(.215,.088).quadraticCurveTo(.25,0,.215,-.088);
+  arc.closePath();
+  const bridge = new T.ExtrudeGeometry(arc,
+    {depth:.044, bevelEnabled:false});
+  const pad = chamferedBox(.038,.101,.009,.004);
+  const inset = new T.MeshStandardMaterial({color:0x08090a, metalness:.58, roughness:.34});
+  const badge = document.createElement('canvas');
+  badge.width=256; badge.height=96;
+  const ink=badge.getContext('2d');
+  ink.fillStyle='#fff'; ink.font='italic 900 78px Arial'; ink.textAlign='center';
+  ink.fillText('RS',128,76);
+  const logo = new T.MeshBasicMaterial({map:new T.CanvasTexture(badge), transparent:true, depthWrite:false});
+  const decal = new T.PlaneGeometry(.086,.032);
+  pivots.forEach(({ root, spin, front, c }) => {
     const axis = Math.sign(c.z);
     const { ring, hat, vent } = sizes[front ? 0 : 1];
-    const r = front ? 0.123 : 0.104;
+    const r = front ? .116 : .097;
     const brake = new T.Group();
     brake.name = front ? 'Carbon-ceramic front rotor' : 'Carbon-ceramic rear rotor';
-    brake.position.z = axis * 0.038;
+    brake.position.z = axis * (front ? .026 : .003);
     if (axis < 0) brake.rotation.y = PI;
     brake.add(mesh(ring, [brakeFace, ceramicEdge]), mesh(hat, hatMaterial), mesh(vent, ventInterior));
-    for (let i = 0; i < 10; i++) {
-      const angle = i * 2 * PI / 10;
-      brake.add(mesh(bobbin, discMat, [r * Math.cos(angle), r * Math.sin(angle), 0.015]));
+    const bolts = new T.InstancedMesh(bobbin, hardware, 12);
+    for (let i = 0; i < bolts.count; i++) {
+      const angle = i * 2 * PI / bolts.count;
+      bolts.setMatrixAt(i, new T.Matrix4().makeTranslation(r*Math.cos(angle), r*Math.sin(angle), .016));
     }
+    brake.add(bolts);
+    const caliper = new T.Group();
+    caliper.name = 'RS fixed caliper';
+    caliper.position.z = brake.position.z;
+    caliper.rotation.y = brake.rotation.y;
+    const leftHalf = front ? axis > 0 : axis < 0;
+    caliper.rotateZ(leftHalf ? PI - .28 : .28);
+    caliper.scale.setScalar(front ? 1 : .84);
+    caliper.add(mesh(housing,caliperMat,[0,0,.021]), mesh(bridge,caliperMat,[0,0,-.022]),
+      mesh(pad,inset,[.188,0,.045]));
+    const screws = new T.InstancedMesh(bobbin,hardware,2);
+    for (let i=0; i<2; i++) screws.setMatrixAt(i,new T.Matrix4().makeTranslation(.179,i ? .077 : -.077,.043));
+    caliper.add(screws);
+    const mark = new T.Mesh(decal,logo);
+    mark.position.set(.188,0,.05);
+    mark.rotation.z = PI/2;
+    caliper.add(mark);
+    root.add(caliper);
     spin.add(brake);
   });
 }
@@ -1107,10 +1155,12 @@ function onModel(gltf, donor) {
     if (key === 'P_interior') return;
     const wheel = key?.startsWith('Spinner_') ? pivByName[key.slice(8)] : null;
     if (wheel) {
+      // The two small off-centre rimDark primitives are the old rotating brake blocks.
+      if (materialName === 'rimDark' && o.geometry.attributes.position.count <= 72) return;
       if (['chrome_brushed_brakedisc', 'metal_dark', 'metal_def'].includes(materialName)) return;
       target = ['reflectB', 'material_29'].includes(materialName) ? wheel.root : wheel.spin;
     }
-    else if (key && /^Caliper_/.test(key) && pivByName[key.slice(8)]) target = pivByName[key.slice(8)].root;
+    else if (key && /^Caliper_/.test(key)) return; // ABT stores the original round rotor here.
     else if (key && /^P_/.test(key)) target = grp(key.slice(2));
     else { let q = o; while (q && !/^Spin_/.test(q.name)) q = q.parent; const qk = q ? q.name.slice(5).replace(/_\d+$/, '') : ''; target = pivByName[qk] ? pivByName[qk].spin : grp('shell'); }
     const sideDoor = /^P_door[FR][LR]$/.test(key || '');

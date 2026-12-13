@@ -384,25 +384,44 @@ function lacquerLighting() {
   canvas.width = 1024;
   canvas.height = 512;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#07080a';
-  ctx.fillRect(0, 0, 1024, 512);
-  function bank(x, y, width, height, tint, edge = '#ffffff') {
-    const light = ctx.createLinearGradient(0, y, 0, y + height);
-    light.addColorStop(0, '#07080a');
-    light.addColorStop(0.72, tint);
-    light.addColorStop(0.91, edge);
-    light.addColorStop(1, '#07080a');
-    ctx.fillStyle = light;
-    ctx.fillRect(x, y, width, height);
+  const black = '#020304';
+  ctx.fillStyle = black;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  // Feather the ends of each softbox and wrap across the panorama seam.
+  function bank(x, y, width, height, tint, edge, tilt = 0) {
+    const light = ctx.createLinearGradient(0, 0, 0, height);
+    light.addColorStop(0, black);
+    light.addColorStop(.54, tint);
+    light.addColorStop(.83, edge);
+    light.addColorStop(.91, edge);
+    light.addColorStop(1, black);
+    const ends = ctx.createLinearGradient(0, 0, width, 0);
+    ends.addColorStop(0, black);
+    ends.addColorStop(.12, 'transparent');
+    ends.addColorStop(.88, 'transparent');
+    ends.addColorStop(1, black);
+    for (const offset of [0, canvas.width]) {
+      if (x + offset >= canvas.width) continue;
+      ctx.save();
+      ctx.transform(1, tilt, 0, 1, x + offset, y);
+      ctx.fillStyle = light;
+      ctx.fillRect(0, 0, width, height);
+      ctx.fillStyle = ends;
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+    }
   }
-  bank(0, 30, 1024, 78, '#465163', '#94a4bb');
-  bank(80, 146, 352, 68, '#71829a');
-  bank(592, 146, 352, 68, '#71829a');
-  bank(0, 177, 56, 42, '#454b56', '#7b8390');
-  bank(968, 177, 56, 42, '#454b56', '#7b8390');
-  bank(456, 177, 112, 42, '#454b56', '#7b8390');
-  bank(0, 269, 1024, 36, '#282e39', '#484e5a');
+  // Ceiling, long side panels, end walls and a low floor bounce.
+  for (const x of [0, 512]) {
+    bank(x - 157, 43, 314, 53, '#2b3039', '#8492a6');
+    bank(x + 85, 91, 342, 43, '#414957', '#c1cad6');
+    bank(x + 50, 153, 412, 49, '#515969', '#ffffff', .02);
+    bank(x + 99, 210, 314, 10, '#373c47', '#8c99a8', .02);
+    bank(x - 58, 165, 116, 46, '#323944', '#9aa3ad');
+    bank(x + 61, 273, 390, 32, '#15181c', '#343940');
+  }
   const panel = new T.CanvasTexture(canvas);
+  panel.encoding = T.sRGBEncoding;
   panel.mapping = T.EquirectangularReflectionMapping;
   const lighting = pmrem.fromEquirectangular(panel).texture;
   panel.dispose();
@@ -430,8 +449,8 @@ rim2.position.set(7, 2.5, -5); scene.add(rim2);
 
 // ---------- Materials ----------
 const paint = new T.MeshPhysicalMaterial({
-  color: 0x020203, metalness: 0.51, roughness: 0.29,
-  clearcoat: 1, clearcoatRoughness: 0.09, envMap: lacquerMap, envMapIntensity: 1.48,
+  color: 0x030406, metalness: 0.68, roughness: 0.235,
+  clearcoat: 1, clearcoatRoughness: 0.058, envMap: lacquerMap, envMapIntensity: 2.65,
 });
 const glass = new T.MeshPhysicalMaterial({ color: 0x0c1018, metalness: 1.0, roughness: 0.05, clearcoat: 1, envMapIntensity: 1.7, side: T.DoubleSide });
 const gloss = new T.MeshPhysicalMaterial({ color: 0x060709, metalness: 0.5, roughness: 0.18, clearcoat: 0.8, envMapIntensity: 1.2 });

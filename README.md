@@ -9,6 +9,14 @@ An interactive scroll-driven website built around a 3D model of the Audi RS 7 Sp
 Choose **Explore cabin** in Overview or below the specifications in the main demo to look around from the driver, passenger and rear seats. Performance figures refer to the factory Audi RS 7.
 
 <p align="center">
+  <img src="images/abt-front.png" width="49%" alt="Gloss black RS7-R ABT, mobile model" />
+  <img src="images/abt-rear.png" width="49%" alt="Gloss black RS7-R ABT, full model" /><br/>
+  <sub>RS7-R ABT · Main Live Demo</sub>
+</p>
+
+<details>
+<summary>Original RS 7 · Test Demo</summary>
+<p align="center">
   <img src="images/front34.jpg" width="49%" alt="3D model, front three-quarter view" />
   <img src="images/rear34.jpg" width="49%" alt="Rear view with the spoiler raised" />
 </p>
@@ -16,6 +24,8 @@ Choose **Explore cabin** in Overview or below the specifications in the main dem
   <img src="images/taillights.jpg" width="60%" alt="Detailed LED tail lights" /><br/>
   <sub>Original RS 7 in the Test Demo — front, rear with the spoiler deployed, LED tail lights.</sub>
 </p>
+
+</details>
 
 ## Features
 - Real-time 3D car rendered in the browser with three.js

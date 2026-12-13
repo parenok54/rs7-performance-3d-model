@@ -2,9 +2,11 @@
 
 An interactive scroll-driven website built around a 3D model of the Audi RS 7 Sportback performance (C8): rotate the car, take it apart in “X-ray” mode to see the engine, gearbox and suspension, and hear the V8 start up.
 
-| [Main Live Demo](https://parenok54.github.io/rs7-performance-3d-model/) | [Test Demo](https://parenok54.github.io/rs7-performance-3d-model/abt/) |
+| [Main Live Demo](https://parenok54.github.io/rs7-performance-3d-model/) | [Test Demo](https://parenok54.github.io/rs7-performance-3d-model/test/) |
 | :---: | :---: |
-| Audi RS 7 Sportback performance | RS7-R ABT · Ddiaz Design interior |
+| RS7-R ABT · 360° Ddiaz Design interior | Original Audi RS 7 Sportback performance |
+
+Choose **Explore cabin** in Overview or below the specifications in the main demo to look around from the driver, passenger and rear seats. Performance figures refer to the factory Audi RS 7.
 
 <p align="center">
   <img src="images/front34.jpg" width="49%" alt="3D model, front three-quarter view" />
@@ -12,7 +14,7 @@ An interactive scroll-driven website built around a 3D model of the Audi RS 7 Sp
 </p>
 <p align="center">
   <img src="images/taillights.jpg" width="60%" alt="Detailed LED tail lights" /><br/>
-  <sub>Real-time renders from the site: front, rear with the spoiler deployed, LED tail lights.</sub>
+  <sub>Original RS 7 in the Test Demo — front, rear with the spoiler deployed, LED tail lights.</sub>
 </p>
 
 ## Features
@@ -24,8 +26,8 @@ An interactive scroll-driven website built around a 3D model of the Audi RS 7 Sp
 - Interactive 360° viewer and full technical specification table
 - Compressed model (Meshopt) for faster loading
 - Device-aware quality:
-  - **Phones and tablets** load a 829K-triangle model (4.5 MB GLB) with full-detail painted panels and glass, use soft contact shadows, and cap the WebGL drawing buffer at 1.05 million pixels. Settled views render at up to 30 fps to reduce GPU work.
-  - **Desktops and laptops** get the full 1.3M-triangle model, supersampling on standard-DPI screens, 4096 px soft shadows and smoother procedural parts
+  - **Phones and tablets** load a 6.47 MB ABT body and a 1.38 MB cabin in the main demo, with full-detail painted panels and glass, use soft contact shadows, and cap the WebGL drawing buffer at 1.05 million pixels. Settled views render at up to 30 fps to reduce GPU work.
+  - **Desktops and laptops** get the full ABT body (8.11 MB) and cabin (1.38 MB), supersampling on standard-DPI screens, 4096 px soft shadows and smoother procedural parts
   - Render resolution adapts automatically if the frame rate drops below 30 fps on mobile or 45 fps on desktop
   - Force a tier for testing with `?q=low` or `?q=high`
 - Works on desktop and mobile, no build step — plain HTML, CSS and JavaScript
@@ -46,10 +48,10 @@ python -m http.server 8000
 ```
 
 ## Credits
-- Test Demo body adapted from [RS7-R+ABT](https://sketchfab.com/3d-models/rs7-rabt-ef38e725155f428aa2eb2cc55c1bcf9c) by RADMATTER12, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-- Test Demo cabin adapted from [2020 Audi RS7 Sportback](https://sketchfab.com/3d-models/2020-audi-rs7-sportback-61dd9575a8c645558aa912042af0cfc1) by [Ddiaz Design](https://sketchfab.com/ddiaz-design). The interior was extracted, compressed and fitted to the ABT body with a separate roof lining for X-ray mode. The adapted cabin and combined test model are licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) for noncommercial use.
-- 3D model: [“Audi RS7”](https://sketchfab.com/3d-models/audi-rs7-54001647c1084605aad7525370d93bb8) by [Pisano Industries](https://sketchfab.com/PisanoIndustries), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The model was simplified, split into parts, recoloured and animated.
-- Front headlights adapted from [“RS7-R+ABT”](https://sketchfab.com/3d-models/rs7-rabt-ef38e725155f428aa2eb2cc55c1bcf9c) by RADMATTER12, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The internal optics were fitted behind the original lenses and connected to the running light and indicator animations.
+- Main Live Demo body adapted from [RS7-R+ABT](https://sketchfab.com/3d-models/rs7-rabt-ef38e725155f428aa2eb2cc55c1bcf9c) by RADMATTER12, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Main Live Demo cabin adapted from [2020 Audi RS7 Sportback](https://sketchfab.com/3d-models/2020-audi-rs7-sportback-61dd9575a8c645558aa912042af0cfc1) by [Ddiaz Design](https://sketchfab.com/ddiaz-design). The interior was extracted, compressed and fitted to the ABT body with a separate roof lining for X-ray mode. The adapted cabin and combined ABT model are licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) for noncommercial use.
+- Test Demo model: [“Audi RS7”](https://sketchfab.com/3d-models/audi-rs7-54001647c1084605aad7525370d93bb8) by [Pisano Industries](https://sketchfab.com/PisanoIndustries), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The model was simplified, split into parts, recoloured and animated.
+- Test Demo front headlights adapted from [“RS7-R+ABT”](https://sketchfab.com/3d-models/rs7-rabt-ef38e725155f428aa2eb2cc55c1bcf9c) by RADMATTER12, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The internal optics were fitted behind the original lenses and connected to the running light and indicator animations.
 - Engine audio model uses the tire dimensions and gear ratios in [Audi's RS 7 Sportback performance technical data](https://uploads.audi-mediacenter.com/system/production/car_motorizations/1371/file_en/7aec02a9f1cabe15f8d39f349a157b591647bf7e/eTD-Audi-RS7-Sportback-Performance-463kW_240613.pdf).
 - Specifications: official Audi MediaCenter materials.
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RS 7 Sportback performance — fan project</title>
+<title>RS7-R ABT — Main Live Demo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@200;300;400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -84,8 +84,6 @@
   #inside h2 { font-size:clamp(29px,4.5vw,48px); }
   #inside[data-inspection] :is(.eyebrow, h2, .lead) { display:none; }
   .inspection-options { display:flex; gap:8px; flex-wrap:wrap; }
-  #reference { display:none; color:#fff; font-size:11px; letter-spacing:.06em; padding:10px; margin-top:16px; pointer-events:auto; background:#08090ed9; }
-  [data-inspect="cabin"][aria-pressed="true"] + #reference { display:inline-flex; align-items:center; }
   .inspection-options[hidden] { display:none; }
   .inspection-options .btn { letter-spacing:.16em; margin-top:16px; padding:10px 15px; background:var(--bg); }
   .inspection-options .btn[aria-pressed="true"] { background:var(--fg); color:var(--bg); }
@@ -115,9 +113,56 @@
   }
   #intro.hide { opacity:0; pointer-events:none; }
   #err { display:none; position:fixed; inset:0; z-index:30; background:var(--bg); padding:40px; text-align:center; align-items:center; justify-content:center; color:var(--mute); }
+  .explore { min-height:44px; margin:14px 0 0; padding:12px 20px; background:#0c0d13dc; letter-spacing:.2em; }
+  .explore::before { content:"360°"; color:#ff5264; font-weight:600; letter-spacing:.03em; }
+  .explore:disabled { visibility:hidden; }
+  .end-actions { display:flex; flex-wrap:wrap; gap:12px; align-items:end; }
+  .end-actions .btn { margin-top:0; min-height:48px; }
+  html.in-cabin, html.in-cabin body { overflow:hidden; overscroll-behavior:none; }
+  .in-cabin body > :not(#gl,#panorama) { visibility:hidden; }
+  #panorama { position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none;
+    border:0; background:transparent; color:var(--fg); touch-action:none; user-select:none; cursor:grab; }
+  #panorama::backdrop { background:transparent; }
+  #panorama:active { cursor:grabbing; }
+  #panorama button { min-height:44px; min-width:44px; padding:0 14px; background:#090b10e6; border:1px solid #ffffff47;
+    border-radius:24px; font:500 12px system-ui,sans-serif; color:white; cursor:pointer; }
+  #panorama button[aria-pressed=true] { color:#08090d; background:var(--fg); }
+  #panorama button:focus-visible { outline:2px solid #ff5165; }
+  .cab-bar,.cab-tools,.seat-list { display:flex; gap:5px; align-items:center; justify-content:center; }
+  .cab-bar { position:absolute; inset:max(12px,env(safe-area-inset-top)) 14px auto; justify-content:space-between; }
+  .cab-tools button:not(#reset-look) { font-size:20px !important; }
+  .cab-bottom { position:absolute; bottom:max(14px,env(safe-area-inset-bottom)); width:100%; text-align:center; pointer-events:none; }
+  .cab-bottom p { font-size:12px; text-shadow:0 1px 4px black; margin:0 auto 10px; }
+  .seat-list button { pointer-events:auto; }
+  .overview-actions { position:absolute; left:0; width:100%; top:calc(84dvh - 92px); }
+  .overview-actions .explore { margin:0; }
+  @media(max-height:520px) {
+    .cab-bottom p, .sec[data-name=Overview] .lead { display:none; }
+    .overview-actions { top:calc(83dvh - 76px); }
+    .sec[data-name=Overview] .eyebrow { display:none; }
+    .sec[data-name=Overview] h2 { font-size:6vh; }
+  }
 </style>
 </head>
 <body class="opening">
+<dialog id="panorama" aria-label="360° interior view" aria-describedby="cab-help">
+  <div class="cab-bar">
+    <button id="exit-look" type="button" autofocus>‹ Back</button>
+    <div class="cab-tools">
+      <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+      <button type="button" id="reset-look">Reset</button>
+      <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+    </div>
+  </div>
+  <div class="cab-bottom">
+    <p id="cab-help">Drag to look around · Pinch or scroll to zoom</p>
+    <div class="seat-list" role="group" aria-label="Seat">
+      <button type="button" data-seat="driver">Driver</button>
+      <button type="button" data-seat="passenger">Passenger</button>
+      <button type="button" data-seat="rear">Rear seats</button>
+    </div>
+  </div>
+</dialog>
 <canvas id="gl"></canvas>
 <div id="intro"><div class="w">Loading</div><div class="bar"><i id="introBar"></i></div>
   <div id="startWrap"><button id="startBtn">Engine<b>Start</b>Stop</button><button id="quiet">No sound</button></div></div>
@@ -154,7 +199,6 @@
   <div class="inspection-options" id="inspection-options" hidden>
     <button type="button" class="btn" data-inspect="engine" aria-pressed="false">Engine</button>
     <button type="button" class="btn" data-inspect="cabin" aria-pressed="false">Cabin</button>
-    <a id="reference" target="_blank" rel="noopener" href="https://www.audi.com/en/images/detail/audi-rs-7-sportback-performance-until-2025-117776">Audi photo</a>
   </div>
 </section>
 
@@ -179,7 +223,10 @@
   <div class="eyebrow">Gloss black · Carbon</div>
   <h2>See it from <em>every angle</em></h2>
   <p class="lead">Drag with your finger or mouse. Full specs below.</p>
-  <p style="margin-top:14px;font-size:10px;letter-spacing:.2em;color:var(--mute)">3D model: Pisano Industries · CC BY</p>
+  <div class="overview-actions">
+    <button type="button" class="btn explore" aria-haspopup="dialog" aria-controls="panorama" disabled>Explore cabin</button>
+    <p style="margin-top:14px;font-size:10px;letter-spacing:.2em;color:var(--mute)">Body: RADMATTER12 · CC BY<br>Cabin: Ddiaz Design · CC BY-NC-SA 4.0</p>
+  </div>
 </section>
 
 <div class="label" data-part="engine">V8 4.0 TFSI biturbo</div>
@@ -194,7 +241,7 @@
   <div class="wrap">
     <div class="eyebrow">Technical data</div>
     <h2>All the <em>details</em></h2>
-    <p class="sub">Audi RS 7 Sportback performance, C8 generation. Data from official Audi materials. Specifications vary by market.</p>
+    <p class="sub">The 3D model features ABT bodywork. Figures shown are for the factory Audi RS 7 Sportback performance (C8), from Audi’s technical data. Specifications vary by market.</p>
     <div class="grid">
       <div>
         <div class="group"><h3>Engine <span>01</span></h3>
@@ -258,10 +305,11 @@
         </div>
       </div>
     </div>
-    <button class="btn" id="toTop">Back to top ↑</button>
+    <div class="end-actions"><button type="button" class="btn explore" aria-haspopup="dialog" aria-controls="panorama" disabled>Explore cabin</button><button class="btn" id="toTop">Back to top ↑</button></div>
     <footer>
       Unofficial fan project, made for fun. Not affiliated with AUDI AG. Audi, RS 7, quattro and tiptronic are trademarks of AUDI AG.
-      3D model: <a href="https://sketchfab.com/3d-models/audi-rs7-54001647c1084605aad7525370d93bb8">“Audi RS7”</a> by <a href="https://sketchfab.com/PisanoIndustries">Pisano Industries</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Changes: model simplified, split into parts, recoloured, animations added.<br>Front optics adapted from <a href="https://sketchfab.com/3d-models/rs7-rabt-ef38e725155f428aa2eb2cc55c1bcf9c">“RS7-R+ABT”</a> by RADMATTER12 under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.<br>Engine audio uses recorded samples. RPM is calculated using the <a href="https://uploads.audi-mediacenter.com/system/production/car_motorizations/1371/file_en/7aec02a9f1cabe15f8d39f349a157b591647bf7e/eTD-Audi-RS7-Sportback-Performance-463kW_240613.pdf">Audi RS 7 Sportback performance technical data</a>. The engine, gearbox and other components in X-ray mode are simplified representations.<br>
+      3D model: <a href="https://sketchfab.com/3d-models/rs7-rabt-ef38e725155f428aa2eb2cc55c1bcf9c">“RS7-R+ABT”</a> by <a href="https://sketchfab.com/RADMATTER12">RADMATTER12</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Changes: model simplified, split into parts, recoloured, animations added.<br>
+      Cabin adapted from <a href="https://sketchfab.com/3d-models/2020-audi-rs7-sportback-61dd9575a8c645558aa912042af0cfc1">2020 Audi RS7 Sportback</a> by <a href="https://sketchfab.com/ddiaz-design">Ddiaz Design</a>. Interior extracted, roof lining separated, compressed and fitted to the ABT body. Adapted cabin and combined ABT model licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>.<br>Engine audio uses recorded samples. RPM is calculated using the <a href="https://uploads.audi-mediacenter.com/system/production/car_motorizations/1371/file_en/7aec02a9f1cabe15f8d39f349a157b591647bf7e/eTD-Audi-RS7-Sportback-Performance-463kW_240613.pdf">Audi RS 7 Sportback performance technical data</a>. The engine, gearbox and other components in X-ray mode are simplified representations.<br>
       Lighting: <a href="https://polyhaven.com/a/studio_small_08">Studio Small 08</a> by Sergej Majboroda, CC0. Resampled and exposure-adjusted.<br>
       Sources: <a href="https://www.audi-mediacenter.com/en/rs-7-sportback-38/technical-data">Audi MediaCenter</a> ·
       <a href="https://www.audi.com/en/high-performance-at-its-most-beautiful-the-audi-rs-7-sportback-and-the-rs-7-sportback-performance-12082/suspension-12093">Audi — suspension</a> ·
@@ -290,8 +338,8 @@ const qArg = new URLSearchParams(location.search).get('q');
 const touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches;
 const MOBILE = qArg === 'low' || (qArg !== 'high' && (touch || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)));
 const Q = MOBILE
-  ? { model: 'car_c8v3_lite.js?v=lite-4', shadows: false, shadowMap: 0, prMax: Math.min(devicePixelRatio, 1.8), prMin: 0.95, seg: 1 }
-  : { model: 'car_c8v3.js?v=c8-4', shadows: true, shadowMap: 4096, prMax: Math.min(Math.max(devicePixelRatio, 1.5), 2), prMin: Math.min(devicePixelRatio, 1), seg: 2 };
+  ? { model: 'abt/mobile.glb?v=scene1', shadows: false, shadowMap: 0, prMax: Math.min(devicePixelRatio, 1.8), prMin: 0.95, seg: 1 }
+  : { model: 'abt/full.glb?v=scene1', shadows: true, shadowMap: 4096, prMax: Math.min(Math.max(devicePixelRatio, 1.5), 2), prMin: Math.min(devicePixelRatio, 1), seg: 2 };
 const renderScaleLimit = () => MOBILE ? Math.min(Q.prMax, Math.sqrt(1050000 / (canvas.clientWidth * canvas.clientHeight))) : Q.prMax;
 let renderer;
 try { renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { document.getElementById('err').style.display = 'flex'; return; }
@@ -391,7 +439,7 @@ const rubber = new T.MeshStandardMaterial({ color: 0x08090b, roughness: 0.93, en
 const rimMat = new T.MeshStandardMaterial({ color: 0x090a0c, metalness: 0.8, roughness: 0.34, envMapIntensity: 0.70, side: T.DoubleSide });
 const rimFace = new T.MeshStandardMaterial({ color: 0x22252a, metalness: 0.83, roughness: 0.29, envMapIntensity: 0.75, side: T.DoubleSide });
 const discMat = new T.MeshStandardMaterial({ color: 0x050506, metalness: 0.42, roughness: 0.63, envMapIntensity: 0.32 });
-const caliperMat = new T.MeshPhysicalMaterial({ color: 0xa30406, metalness: 0.12, roughness: 0.39, clearcoat: 0.62, clearcoatRoughness: 0.14 });
+const caliperMat = new T.MeshPhysicalMaterial({ color: 0x800205, metalness: 0.22, roughness: 0.39, clearcoat: 0.62, clearcoatRoughness: 0.14 });
 const drl = new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xdfe8ff, emissiveIntensity: 0 });
 const tailMat = new T.MeshStandardMaterial({ color: 0x300004, emissive: 0xff0400, emissiveIntensity: 0 });
 // smoked red outer lens: translucent, so the LED blades and reflector inside stay visible
@@ -608,12 +656,11 @@ Object.values(parts).forEach(p => p.userData.base = p.position.clone());
 
 
 // ---------- Real 3D model (CC BY, Res1n) ----------
-let useModel = false, spoilerRig = null, cabinHeadliner = null;
+let useModel = false, spoilerRig = null;
 const drivetrain = ['engine', 'gearbox', 'shaft', 'diff', 'strut', 'battery'];
-const interiorMat = new T.MeshStandardMaterial({ color: 0x030405, roughness: 0.78, envMapIntensity: 0.24 });
-const leatherMat = new T.MeshStandardMaterial({ color: 0x040405, roughness: 0.72, envMapIntensity: 0.32 });
-const seatMat = new T.MeshStandardMaterial({ color: new T.Color(0x18191e).convertSRGBToLinear(), roughness: 0.84, envMapIntensity: 0.45 });
-const cabinSatin = new T.MeshStandardMaterial({ color: 0x0c0e12, roughness: 0.46, metalness: 0.28, envMapIntensity: 0.55 });
+const interiorMat = new T.MeshStandardMaterial({ color: 0x10131a, roughness: 0.78, envMapIntensity: 0.55 });
+const leatherMat = new T.MeshStandardMaterial({ color: 0x101014, roughness: 0.66, envMapIntensity: 0.6 });
+const seatMat = new T.MeshStandardMaterial({ color: new T.Color(0x292d34).convertSRGBToLinear(), roughness: 0.84, envMapIntensity: 0.45 });
 const chromeMat = new T.MeshStandardMaterial({ color: 0x9aa0aa, metalness: 1, roughness: 0.18, envMapIntensity: 1.4 });
 const sealMat = new T.MeshStandardMaterial({ color: 0x0a0a0c, roughness: 0.8 });
 const windowTrim = new T.MeshPhysicalMaterial({
@@ -713,7 +760,7 @@ const indicator = new T.MeshStandardMaterial({ color: 0x180b03, roughness: 0.34 
 const matMap = { body: paint, glass: realGlass, d_glass: realGlass, tire: rubber, rims: rimMat, brakes2: discMat, brakes1: caliperMat,
   chrome: chromeMat, silver: silverM, black_m: blackM, black: blackM, material: sealMat, r_lights: tailMat, material_9: tailMat,
   door: interiorMat, dash: interiorMat, stwheel: interiorMat, d_red: leatherMat,
-  // C8 model (Pisano Industries)
+  // C8 model (RADMATTER12)
   carpaint: paint, glass_clear: realGlass, glass_dark: realGlass, glass_blue: realGlass,
   glass_red: tailLens, glass_red_Illum: tailMat, glass_red_IllumB: tailMat, tailbar: tailMat, drlseg: drlStrip, ledBlue: drl, glass_lens: lensGlow, glass_orange: new T.MeshStandardMaterial({ color: 0x3a1a00, emissive: 0xff7a10, emissiveIntensity: 0.6 }),
   rimDark: rimMat, rimBright: rimFace, chrome_brushed_brakedisc: discMat, caliper: caliperMat,
@@ -741,13 +788,13 @@ function brakeRotorGeometry(radius, holeColumns) {
     path.closePath();
     return path;
   };
-  const ring = circle(new T.Shape(), 0, 0, radius, 96, -1);
+  const ring = circle(new T.Shape(), 0, 0, radius, 128, -1);
   ring.holes.push(circle(new T.Path(), 0, 0, radius * 0.55, 64));
   for (let column = 0; column < holeColumns; column++) {
     for (let row = 0; row < 4; row++) {
-      const angle = 2 * PI * column / holeColumns + row * 0.057;
-      const r = radius * (0.67 + row * 0.086);
-      ring.holes.push(circle(new T.Path(), r * Math.cos(angle), r * Math.sin(angle), 0.0042, 8));
+      const angle = 2 * PI * column / holeColumns + row * .033 + row * row * .009;
+      const r = radius * (0.657 + row * 0.089);
+      ring.holes.push(circle(new T.Path(), r * Math.cos(angle), r * Math.sin(angle), 0.0036, 10));
     }
   }
   const geo = new T.ExtrudeGeometry(ring, { depth: 0.025, bevelEnabled: false }).translate(0, 0, -0.0125);
@@ -760,7 +807,7 @@ function brakeRotorGeometry(radius, holeColumns) {
 
 function installModelBrakes(pivots) {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 384;
+  canvas.width = canvas.height = 512;
   const ctx = canvas.getContext('2d');
   const scratch = ctx.createImageData(canvas.width, canvas.height);
   const center = canvas.width / 2;
@@ -769,41 +816,89 @@ function installModelBrakes(pivots) {
     for (let x = 0; x < canvas.width; x++) {
       grain = (1664525 * grain + 1013904223) >>> 0;
       const r = Math.hypot(x - center, y - center);
-      const shade = 126 + 10 * Math.sin(r * 1.42) + 6 * Math.sin(r * 0.36) + 12 * (grain / 4294967296 - 0.5);
+      const shade = 155 + 6 * Math.sin(r * 2.53) + 4 * Math.sin(r * 0.75) + 31 * (grain / 4294967296 - 0.5);
       const pixel = (y * canvas.width + x) * 4;
-      scratch.data.set([shade + 1, shade, shade - 2, 255], pixel);
+      scratch.data.set([shade, shade + 1, shade + 3, 255], pixel);
     }
   }
   ctx.putImageData(scratch, 0, 0);
   const surface = new T.CanvasTexture(canvas);
   surface.encoding = T.sRGBEncoding;
   surface.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-  const brakeFace = new T.MeshStandardMaterial({ map: surface, color: 0x111214, roughness: 0.65, metalness: 0.48, envMapIntensity: 0.26 });
+  const brakeFace = new T.MeshStandardMaterial({ map: surface, color: 0x323438, roughness: 0.47, metalness: 0.68, envMapIntensity: 0.5 });
   const ceramicEdge = new T.MeshStandardMaterial({ color: 0x030304, roughness: 0.83, metalness: 0.10, envMapIntensity: 0.28 });
   const hatMaterial = new T.MeshStandardMaterial({ color: 0x060708, roughness: 0.56, metalness: 0.64, envMapIntensity: 0.34 });
-  const ventInterior = new T.MeshBasicMaterial({ color: 0x101112, side: T.DoubleSide, toneMapped: false });
-  const sizes = [[0.220, 12], [0.185, 10]].map(([radius, columns]) => {
+  const ventInterior = new T.MeshBasicMaterial({ color: 0x010101, side: T.DoubleSide, toneMapped: false });
+  const sizes = [[0.220, 22], [0.185, 18]].map(([radius, columns]) => {
     const hat = new T.LatheGeometry([
-      [0, -0.014], [radius * 0.58, -0.014], [radius * 0.58, 0.01],
-      [radius * 0.49, 0.014], [0.084, 0.032], [0, 0.032],
+      [0, -0.014], [radius * 0.58, -0.014], [radius * 0.58, 0.014],
+      [radius * 0.49, 0.016], [0.078, 0.028], [0, 0.028],
     ].map(point => new T.Vector2(...point)), 48).rotateX(PI / 2);
     const vent = new T.RingGeometry(radius * 0.55, radius * 0.97, 96);
     return { ring: brakeRotorGeometry(radius, columns), hat, vent };
   });
-  const bobbin = new T.CylinderGeometry(0.006, 0.006, 0.004, 8).rotateX(PI / 2);
-  pivots.forEach(({ spin, front, c }) => {
+  const hardware = new T.MeshStandardMaterial({color:0x414347, metalness:.8, roughness:.34});
+  const bobbin = new T.LatheGeometry([[0,.001],[.003,.001],[.003,.004],[.005,.004],[.006,.003],[.006,0]]
+    .reverse().map(p=>new T.Vector2(...p)), 10).rotateX(PI/2);
+  // The bridge clears the outer lip. The raised face sits between rotor and spokes.
+  const outline = new T.Shape();
+  outline.moveTo(.139,-.085);
+  outline.lineTo(.165,-.107);
+  outline.lineTo(.2,-.102);
+  outline.quadraticCurveTo(.251,0,.2,.102);
+  outline.lineTo(.165,.107);
+  outline.lineTo(.139,.085);
+  outline.lineTo(.149,.042);
+  outline.lineTo(.149,-.042);
+  outline.closePath();
+  const housing = new T.ExtrudeGeometry(outline, {depth:.017, bevelSize:.005, bevelThickness:.005, bevelSegments:3});
+  const arc = new T.Shape()
+    .moveTo(.209,-.088).quadraticCurveTo(.244,0,.209,.088)
+    .lineTo(.215,.088).quadraticCurveTo(.25,0,.215,-.088);
+  arc.closePath();
+  const bridge = new T.ExtrudeGeometry(arc,
+    {depth:.044, bevelEnabled:false});
+  const pad = chamferedBox(.038,.101,.009,.004);
+  const inset = new T.MeshStandardMaterial({color:0x08090a, metalness:.58, roughness:.34});
+  const badge = document.createElement('canvas');
+  badge.width=256; badge.height=96;
+  const ink=badge.getContext('2d');
+  ink.fillStyle='#fff'; ink.font='italic 900 78px Arial'; ink.textAlign='center';
+  ink.fillText('RS',128,76);
+  const logo = new T.MeshBasicMaterial({map:new T.CanvasTexture(badge), transparent:true, depthWrite:false});
+  const decal = new T.PlaneGeometry(.086,.032);
+  pivots.forEach(({ root, spin, front, c }) => {
     const axis = Math.sign(c.z);
     const { ring, hat, vent } = sizes[front ? 0 : 1];
-    const r = front ? 0.123 : 0.104;
+    const r = front ? .116 : .097;
     const brake = new T.Group();
     brake.name = front ? 'Carbon-ceramic front rotor' : 'Carbon-ceramic rear rotor';
-    brake.position.z = axis * 0.038;
+    brake.position.z = axis * (front ? .026 : .003);
     if (axis < 0) brake.rotation.y = PI;
     brake.add(mesh(ring, [brakeFace, ceramicEdge]), mesh(hat, hatMaterial), mesh(vent, ventInterior));
-    for (let i = 0; i < 10; i++) {
-      const angle = i * 2 * PI / 10;
-      brake.add(mesh(bobbin, discMat, [r * Math.cos(angle), r * Math.sin(angle), 0.015]));
+    const bolts = new T.InstancedMesh(bobbin, hardware, 12);
+    for (let i = 0; i < bolts.count; i++) {
+      const angle = i * 2 * PI / bolts.count;
+      bolts.setMatrixAt(i, new T.Matrix4().makeTranslation(r*Math.cos(angle), r*Math.sin(angle), .016));
     }
+    brake.add(bolts);
+    const caliper = new T.Group();
+    caliper.name = 'RS fixed caliper';
+    caliper.position.z = brake.position.z;
+    caliper.rotation.y = brake.rotation.y;
+    const leftHalf = front ? axis > 0 : axis < 0;
+    caliper.rotateZ(leftHalf ? PI - .28 : .28);
+    caliper.scale.setScalar(front ? 1 : .84);
+    caliper.add(mesh(housing,caliperMat,[0,0,.021]), mesh(bridge,caliperMat,[0,0,-.022]),
+      mesh(pad,inset,[.188,0,.045]));
+    const screws = new T.InstancedMesh(bobbin,hardware,2);
+    for (let i=0; i<2; i++) screws.setMatrixAt(i,new T.Matrix4().makeTranslation(.179,i ? .077 : -.077,.043));
+    caliper.add(screws);
+    const mark = new T.Mesh(decal,logo);
+    mark.position.set(.188,0,.05);
+    mark.rotation.z = PI/2;
+    caliper.add(mark);
+    root.add(caliper);
     spin.add(brake);
   });
 }
@@ -825,261 +920,27 @@ function addWheelLiners(pivots, groups) {
   });
 }
 
-// The displays use static, mipmapped artwork so no texture uploads are needed per frame.
-function cabinFace(w, h, draw) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 768; canvas.height = Math.round(768 * h / w);
-  const ctx = canvas.getContext('2d');
-  ctx.scale(3, canvas.height / 128);
-  const fill = (x,y,w,h,c) => { ctx.fillStyle = c; ctx.fillRect(x,y,w,h); };
-  const text = (s,x,y,size,color='#edf3ff') => {
-    ctx.fillStyle=color; ctx.font='600 ' + size + 'px sans-serif';
-    ctx.textAlign='center'; ctx.fillText(s,x,y);
-  };
-  const bg=ctx.createLinearGradient(0,0,0,128);
-  bg.addColorStop(0,'#17202b'); bg.addColorStop(0.55,'#06090e'); bg.addColorStop(1,'#10141b');
-  fill(0,0,256,128,bg);
-  draw(ctx,fill,text);
-  const map=new T.CanvasTexture(canvas);
-  map.encoding=T.sRGBEncoding;
-  map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
-  return new T.Mesh(new T.PlaneGeometry(w,h), new T.MeshBasicMaterial({map,toneMapped:false}));
+// The donor GLB retains its original scene units. Use a fixed fit based on
+// the complete Sportback, not the smaller bounds of the extracted cabin.
+let cabinRoof;
+function installInterior(interior, donor) {
+  donor.rotation.y = PI / 2;
+  donor.scale.set(97, 97, 98);
+  donor.position.set(0.007, 0, 0);
+  const liner = donor.getObjectByName('CabinRoof');
+  cabinRoof = new T.Group();
+  donor.add(cabinRoof);
+  cabinRoof.add(liner);
+  donor.traverse(o => {
+    if (!o.isMesh) return;
+    o.receiveShadow = false;
+    if (o.material.name.includes('emissisve')) {
+      o.material.toneMapped = false;
+    }
+  });
+  interior.add(donor);
 }
-let cockpit;
-function buildCabinDetails(cabinGroup) {
-  if (!cabinGroup) return;
-  // Only draw the small controls during a close inspection.
-  cockpit=new T.Group(); cockpit.visible=false; cabinGroup.add(cockpit);
-  // Reduce reflected light in the footwells and under the dashboard.
-  const lining = interiorMat.clone();
-  lining.onBeforeCompile = shader => {
-    shader.vertexShader = 'varying float cabinHeight;\n' + shader.vertexShader.replace(
-      '#include <begin_vertex>', '#include <begin_vertex>\n cabinHeight = (modelMatrix * vec4(position,1.)).y;');
-    shader.fragmentShader = 'varying float cabinHeight;\n' + shader.fragmentShader.replace(
-      '#include <tonemapping_fragment>', 'gl_FragColor.rgb *= mix(0.09,1.,smoothstep(.37,.97,cabinHeight));\n#include <tonemapping_fragment>');
-  };
-  cabinGroup.children.forEach(o=>{ if(o.material===interiorMat) o.material=lining; });
-  // Project one padded honeycomb insert onto both front cushions (Audi A233051).
-  const insert=document.createElement('canvas');
-  insert.width=insert.height=512;
-  const cloth=insert.getContext('2d');
-  cloth.fillStyle='#ffffff'; cloth.fillRect(0,0,512,512);
-  for(const side of [-1,1]){
-    const start=side===1?272:42;
-    cloth.save(); cloth.beginPath(); cloth.rect(start,18,198,476); cloth.clip();
-    cloth.fillStyle='#37383e'; cloth.fillRect(0,0,512,512);
-    for(let row=-1;row<10;row++) for(let col=-1;col<4;col++){
-      const x=start+col*99+(row%2)*49.5,y=row*55;
-      const shade=cloth.createLinearGradient(0,y-32,0,y+32);
-      shade.addColorStop(0,'#9f9fa4');shade.addColorStop(.38,'#ffffff');shade.addColorStop(1,'#77777d');
-      cloth.fillStyle=shade;cloth.beginPath();
-      for(let i=0;i<6;i++){
-        const a=PI*i/3;
-        cloth.lineTo(x+52*Math.sin(a),y+35*Math.cos(a));
-      }
-      cloth.closePath();cloth.fill();
-      cloth.strokeStyle='#9c4146';cloth.lineWidth=2;cloth.stroke();
-    }
-    cloth.restore();
-    cloth.fillStyle='#dc4449';cloth.fillRect(side===1?269:239,18,3,476);
-  }
-  const cushion=seatMat.clone();
-  cushion.map=new T.CanvasTexture(insert);
-  cushion.map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
-  cushion.bumpMap=cushion.map;cushion.bumpScale=.001;
-  cabinGroup.children.forEach(o=>{
-    if(o.material!==seatMat || !o.isMesh)return;
-    const a=o.geometry.attributes.position, uv=new Float32Array(2*a.count);
-    const pt=new T.Vector3();
-    o.updateMatrix();
-    for(let i=0;i<a.count;i++){
-      pt.fromBufferAttribute(a,i).multiplyScalar(a.normalized?1/32767:1).applyMatrix4(o.matrix);
-      uv[2*i]=(Math.abs(pt.z)-.384)/.34+.5;
-      uv[2*i+1]=(pt.x+.019)/.33;
-    }
-    o.geometry.setAttribute('uv',new T.BufferAttribute(uv,2));o.material=cushion;
-  });
-  const satin = new T.MeshStandardMaterial({color:0x414953,metalness:0.85,roughness:0.34});
-  const black = new T.MeshStandardMaterial({color:0x020204,metalness:0.26,roughness:0.4,envMapIntensity:0.32});
-  const red = new T.MeshBasicMaterial({color:0xdc0816,toneMapped:false});
-  const box=(w,h,d,mat,pos)=>mesh(chamferedBox(w,h,d,Math.min(w,h,d)*0.18),mat,pos);
-  const mount=(parent,x,y,z,angle=0)=>{
-    const group=new T.Group();
-    group.position.set(x,y,z); group.rotation.set(-angle,-PI/2,0,'YXZ'); parent.add(group);
-    return group;
-  };
-  const panel=(parent,w,h,art)=>{
-    parent.add(box(w,h,.018,satin,[0,0,0]),box(w-.004,h-.004,.01,black,[0,0,.007]));
-    const face=cabinFace(w-.014,h-.014,art);
-    face.position.z=.0125; parent.add(face);
-  };
-  // RS 7 performance cockpit reference: Audi MediaCenter A233034.
-  const grey='#aab4c2', scarlet='#ec2346', white='#eff5ff';
-  const stroke=(ctx,points,colour,width=1)=>{
-    ctx.strokeStyle=colour; ctx.lineWidth=width; ctx.beginPath();
-    points.forEach(([x,y],i)=>i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
-    ctx.stroke();
-  };
-  panel(mount(cabinGroup,.61,.967,-.375,.32),.316,.125,(ctx,fill,text)=>{
-    fill(0,0,256,128,'#06070a');
-    text('RS 7',89,13,11,scarlet); text('quattro',128,13,8);
-    text('AUTO',166,13,8,grey);
-    fill(30,17,196,1,'#646870');
-    for(const side of [-1,1]){
-      const x=128+side*23;
-      stroke(ctx,[[x,21],[x+side*17,108],[x-side*10,108],[x-side*13,21],[x,21]],grey,1.4);
-      for(let i=0;i<9;i++){
-        const u=x+side*i*1.98,y=25+9.8*i;
-        fill(u-(side>0?5:0),y,5,1,i>=7?scarlet:white);
-        text(String(i),u-side*(8+i*.63),y+3,7.8,i>=7?scarlet:white);
-      }
-      fill(x+(side>0?-13:-7),101,20,6,scarlet);
-    }
-    for(const [x,label] of [[40,'Power'],[201,'Torque'],[233,'Boost']]){
-      ctx.beginPath();ctx.ellipse(x,67,14,20,0,.75*PI,2.25*PI);
-      ctx.strokeStyle=grey;ctx.lineWidth=1.8;ctx.stroke();
-      text(label,x,39,8);text('0',x,73,14);
-    }
-    text('P',128,67,25);text('0',128,102,25);text('km/h',128,114,8,grey);
-    fill(8,110,95,1,grey);fill(153,110,95,1,grey);
-    text('90 °C',47,102,9);text('+21.0 °C',215,102,9);
-  });
-  panel(mount(cabinGroup,.497,.88,.015,.35),.293,.135,(ctx,fill,text)=>{
-    fill(0,0,256,128,'#06070a');
-    text('LTE    ▴    11:18',213,12,8,grey);
-    fill(22,0,1,128,'#6e737b');
-    const icons=['M4 23L14 5L24 23L14 18Z','M8 6L5 9Q8 21 21 24L24 20L19 15L16 18L11 13L13 10Z',
-      'M5 8H24V22H5ZM10 12L19 15L10 18Z','M3 5H25V19H13L8 24V19H3ZM8 10H20M8 14H16',
-      'M5 10H24V23H5ZM8 10L20 3M9 14H16V19H9ZM20 15V18',
-      'M3 4L12 6L20 4L26 6V24L20 22L12 24L3 22ZM12 6V24M20 4V22',
-      'M3 21L5 13L9 7H21L25 14V21ZM6 14H24M8 17H11M18 17H21',
-      'M4 6H24M4 14H24M4 22H24M10 3V9M18 11V17M9 19V25'];
-    ['NAVIGATION','PHONE','MEDIA','MESSAGES','RADIO','MAP','VEHICLE','SETTINGS'].forEach((label,i)=>{
-      const x=29+(i%4)*56, y=18+Math.floor(i/4)*50;
-      fill(x,y,52,46,'#16191f');fill(x+1,y+1,50,43,'#0c0f16');
-      ctx.save();ctx.translate(x+12,y+2);ctx.strokeStyle=white;ctx.lineWidth=1.6;
-      ctx.stroke(new Path2D(icons[i]));ctx.restore();
-      text(label,x+26,y+39,7.1);
-      fill(x,y+44,52,2,['#d59835','#64ae7b','#ffb132','#7f9bdc','#d93256','#8dabd5','#9aa9bf','#c2c9d6'][i]);
-    });
-    ['⌂','+','‹','⋯'].forEach((icon,i)=>text(icon,11,22+i*30,16));
-    fill(124,123,13,2,white);fill(141,123,13,2,grey);
-  });
-  panel(mount(cabinGroup,.478,.743,.015,.69),.265,.113,(ctx,fill,text)=>{
-    fill(0,0,256,128,'#080a0e');
-    text('A/C      AUTO      SYNC      FRONT',128,13,9,grey);
-    for(const x of [32,224]){
-      text('22°',x,42,23);
-      fill(x-2,52,4,20,scarlet);fill(x-2,74,4,21,'#4993ef');
-      text('+',x+12,61,13);text('−',x+12,95,13);
-    }
-    for(const x of [83,173]){
-      ctx.beginPath();ctx.arc(x-9,45,6,0,PI*2);ctx.fillStyle=grey;ctx.fill();
-      stroke(ctx,[[x-10,55],[x-3,78],[x+14,78],[x+20,94]],grey,6);
-      for(const y of [51,65,91])stroke(ctx,[[x+25,y],[x+10,y],[x+14,y-4]],white,1.7);
-      text('AUTO',x,115,10);
-    }
-    fill(128,24,1,96,'#535862');fill(4,100,248,1,'#535862');
-    text('OFF',31,115,9,grey);text('REAR',227,115,9,grey);
-  });
-  for(const [z,w,h] of [[-.552,.059,.155],[-.419,.105,.056],[-.281,.047,.104]]){
-    const pedal=mount(cockpit,.695,.405,z,.6);
-    pedal.add(box(w,h,.019,satin,[0,0,0]));
-    const ribs=Math.floor(h/.014);
-    for(let i=0;i<ribs;i++)pedal.add(box(w-.014,.006,.005,black,[0,(i-(ribs-1)/2)*.012,.011]));
-  }
 
-  const wheel=mount(cockpit,.423,.948,-.375,.34);
-  const ring=new T.TorusGeometry(.01,.0015,7,36);
-  for(let i=0;i<4;i++)wheel.add(mesh(ring,satin,[(i-1.5)*.0158,0,.014]));
-  for(const side of [-1,1]){
-    const controls=new T.Group();controls.position.set(side*.113,-.008,-.025);
-    controls.rotation.z=-side*.13;
-    controls.add(box(.065,.037,.016,satin,[0,0,0]),box(.062,.034,.01,black,[0,0,.006]));
-    const keys=cabinFace(.056,.027,(_,fill,text)=>{
-      text(side<0?'‹   OK   ›':'−    +',128,52,44);
-      fill(20,69,216,2,'#536071');text(side<0?'VIEW':'RS MODE',128,108,25,side<0?white:scarlet);
-    });
-    keys.position.z=.012;controls.add(keys);wheel.add(controls);
-  }
-  // Split lower spoke with a brushed rim and a dark inset.
-  const spoke=(top,bottom,h,depth,mat)=>{
-    const path=new T.Shape();
-    path.moveTo(-top,0); path.lineTo(-bottom,-h); path.lineTo(bottom,-h);
-    path.lineTo(top,0); path.closePath();
-    return mesh(new T.ExtrudeGeometry(path,{depth,bevelThickness:.0015,bevelSize:.0015,bevelSegments:2}),mat);
-  };
-  const frame=spoke(.052,.035,.094,.012,satin);
-  frame.position.set(0,-.048,-.018); wheel.add(frame);
-  const inset=spoke(.046,.03,.086,.008,black);
-  inset.position.set(0,-.05,-.008); wheel.add(inset);
-  const boss=spoke(.05,.038,.043,.003,satin);
-  boss.position.set(0,.021,.005);wheel.add(boss);
-  const centre=spoke(.047,.035,.038,.003,leatherMat);
-  centre.position.set(0,.019,.008);wheel.add(centre);
-  for (const side of [-1,1]){
-    const paddle=box(.022,.066,.008,cabinSatin,[side*.126,.026,-.071]);
-    paddle.rotation.z=side*.26;wheel.add(paddle);
-  }
-  const badge=cabinFace(.039,.016,(_,fill,text)=>{fill(15,18,63,92,scarlet);text('RS',152,100,94);});
-  badge.position.set(0,-.126,.004);wheel.add(badge);
-
-  // Continuous fascia, thin inlay and a black surround for the MMI.
-  const fascia=mount(cockpit,.555,.897,.244,.28);
-  const strip=box(.81,.042,.016,carbon,[0,.045,0]);
-  applyCarbon(strip);
-  fascia.add(box(.81,.15,.017,black,[0,-.014,-.015]),strip,
-    box(.811,.004,.006,satin,[0,.024,.01]),box(.8,.002,.005,red,[0,.02,.011]));
-  const plaque=cabinFace(.099,.019,(_,fill,text)=>text('quattro',128,88,68));
-  plaque.position.set(.203,-.011,.006);fascia.add(plaque);
-  // Transverse vents with a recessed aluminium surround and a red light guide.
-  for(const [z,w] of [[.021,.36],[.425,.44],[-.637,.119]]){
-    const vent=mount(cockpit,.573,.996,z,.12);
-    vent.add(box(w,.069,.031,satin,[0,0,0]),box(w-.006,.063,.02,black,[0,0,.009]));
-    for(let j=0;j<4;j++)vent.add(box(w-.014,.002,.006,cabinSatin,[0,j*.01-.013,.021]));
-    vent.add(box(.035,.006,.01,satin,[0,.002,.025]),box(w,.002,.004,satin,[0,-.036,.023]));
-  }
-  const consoleTop=new T.Group();consoleTop.position.set(.207,.656,.014);cabinGroup.add(consoleTop);
-  consoleTop.add(box(.488,.058,.217,black,[0,0,0]));
-  const deck=box(.458,.01,.198,carbon,[0,.029,0]);
-  applyCarbon(deck);consoleTop.add(deck);
-  const selector=mount(cockpit,.307,.726,-.034,.22);
-  // A tapered grip with a satin edge, above the gear indicator.
-  selector.add(box(.069,.058,.075,satin,[0,-.01,0]),
-    box(.088,.034,.095,black,[0,.014,.004]),
-    box(.09,.006,.094,satin,[0,.031,.004]));
-  const grip=mesh(new T.SphereGeometry(1,24,12),leatherMat,[0,.036,.004]);
-  // Round the selector corners while keeping its palm rest nearly flat.
-  const shape = grip.geometry.attributes.position;
-  const round = v => Math.sign(v) * Math.pow(Math.abs(v), .42);
-  for (let i = 0; i < shape.count; i++) {
-    shape.setXYZ(i, round(shape.getX(i)), round(shape.getY(i)), round(shape.getZ(i)));
-  }
-  grip.geometry.computeVertexNormals();
-  grip.scale.set(.046,.012,.048);
-  selector.add(grip);
-  const consolePanel=mount(cockpit,.176,.689,-.034,PI/2);
-  panel(consolePanel,.073,.163,(_,fill,text)=>{
-    text('P   R   N   D/S',128,25,23);fill(18,31,33,3,scarlet);
-    fill(12,50,232,72,grey);fill(17,53,222,66,'#242932');
-    text('(P)',128,78,26);fill(18,85,220,1,grey);text('AUTO HOLD',128,108,18);
-  });
-  cockpit.add(box(.263,.012,.083,black,[.223,.696,.068]),
-    box(.264,.003,.003,satin,[.223,.701,.023]));
-  const lid=cabinFace(.078,.252,(_,fill)=>{
-    fill(0,0,256,128,'#08090b');fill(0,0,256,18,'#1c2024');
-    fill(0,18,256,1,'#747984');fill(0,19,256,2,'#383b41');
-  });
-  lid.rotation.set(-PI/2,-PI/2,0,'YXZ');lid.position.set(.223,.703,.068);cockpit.add(lid);
-  const gears=cabinFace(.066,.024,(_,fill,text)=>text('P   R   N   D',128,83,41));
-  gears.position.set(0,.018,.055);selector.add(gears);
-  for(const [x,z,r] of [[.389,.082,.016]]){
-    const dial=mesh(new T.CylinderGeometry(r,r,.018,32),satin,[x,.699,z]);
-    cockpit.add(dial,mesh(new T.CylinderGeometry(r*.85,r*.85,.005,32),black,[x,.71,z]));
-    cockpit.add(mesh(new T.TorusGeometry(r*.78,.0016,6,36),satin,[x,.713,z],[PI/2,0,0]));
-  }
-  for(const sign of [-1,1])cockpit.add(box(.426,.004,.004,satin,[.21,.689,.014+sign*.1]));
-}
 // ---------- Detailed drivetrain (shown in X-ray mode) ----------
 const ghostMats = [];
 const dtSpin = { turbos: [], shafts: [], halfs: [] };
@@ -1254,7 +1115,7 @@ function buildDrivetrain(fx, rx, hz, wr) {
   L('48 V battery', [rx - 0.62, 0.62, 0]);
 }
 
-function onModel(gltf) {
+function onModel(gltf, donor) {
   const root = gltf.scene, wrap = new T.Group(); wrap.add(root); scene.add(wrap);
   const box = new T.Box3(), sz = new T.Vector3(), ctr = new T.Vector3();
   wrap.updateMatrixWorld(true); box.setFromObject(wrap); box.getSize(sz);
@@ -1290,20 +1151,21 @@ function onModel(gltf) {
     // climb to the closest named ancestor and decide where the mesh lives
     let p = o, key = null;
     while (p) { if (/^(Spinner_|Caliper_|P_)/.test(p.name)) { key = p.name.replace(/_\d+$/, ''); break; } p = p.parent; }
+    if (key === 'P_interior') return;
     const wheel = key?.startsWith('Spinner_') ? pivByName[key.slice(8)] : null;
     if (wheel) {
+      // The two small off-centre rimDark primitives are the old rotating brake blocks.
+      if (materialName === 'rimDark' && o.geometry.attributes.position.count <= 72) return;
       if (['chrome_brushed_brakedisc', 'metal_dark', 'metal_def'].includes(materialName)) return;
       target = ['reflectB', 'material_29'].includes(materialName) ? wheel.root : wheel.spin;
     }
-    else if (key && /^Caliper_/.test(key) && pivByName[key.slice(8)]) target = pivByName[key.slice(8)].root;
+    else if (key && /^Caliper_/.test(key)) return; // ABT stores the original round rotor here.
     else if (key && /^P_/.test(key)) target = grp(key.slice(2));
     else { let q = o; while (q && !/^Spin_/.test(q.name)) q = q.parent; const qk = q ? q.name.slice(5).replace(/_\d+$/, '') : ''; target = pivByName[qk] ? pivByName[qk].spin : grp('shell'); }
     const sideDoor = /^P_door[FR][LR]$/.test(key || '');
     if (sideDoor && materialName === 'glass_dark') o.material = sideGlass;
     if ((sideDoor || key === 'P_shell') && (materialName === 'plasticGlossy' || materialName === 'plasticblack')) o.material = windowTrim;
     if (key === 'P_windshield' && o.material === realGlass) o.material = windshieldGlass;
-    if (key === 'P_interior' && materialName === 'interiorA') cabinHeadliner = o;
-    if (key === 'P_interior' && materialName === 'reflectB') o.material = cabinSatin;
     if (materialName === 'carnon' || (/^P_doorF/.test(key) && materialName === 'plasticGlossy')) applyCarbon(o);
     if (key === 'P_fbumper') {
       if (materialName === 'chrome') o.material = blackChrome;
@@ -1326,6 +1188,7 @@ function onModel(gltf) {
   const EX = { shell: [[0, 0.95, 0], 0.12], roof: [[0, 2.3, 0], 0.16], hood: [[0.8, 1.5, 0], 0.05], trunk: [[-0.9, 1.6, 0], 0.1], windshield: [[0.5, 1.9, 0], 0.14],
     doorF: [[0.3, 0.1, 1.6], 0], doorR: [[-0.3, 0.1, 1.6], 0.05], fender: [[0.25, 0.05, 1.15], 0.08], sill: [[0, -0.12, 1.05], 0.2],
     fbumper: [[1.4, -0.05, 0], 0.06], rbumper: [[-1.4, -0.05, 0], 0.1], headlight: [[1.05, 0.2, 0.35], 0.16], taillight: [[-1.05, 0.2, 0.3], 0.18], interior: [[0, 0, 0], 0] };
+  installInterior(grp('interior'), donor);
   Object.keys(groups).forEach(k => {
     const g = groups[k], base = k.replace(/[LR]$/, ''), e = EX[base] || [[0, 0.9, 0], 0.1];
     const bx = new T.Box3().setFromObject(g), cc = new T.Vector3(); bx.getCenter(cc);
@@ -1356,7 +1219,7 @@ function onModel(gltf) {
       installLampSweep(seg, false, k.endsWith('L') ? -1 : 1);
     }
   });
-  buildCabinDetails(groups.interior);
+
   buildSpoiler(groups.trunk);
   [paint, realGlass, chromeMat, blackM, sealMat, silverM, interiorMat, leatherMat].forEach(m => { m.userData.op = m.opacity; ghostMats.push(m); });
   useModel = true;
@@ -1765,7 +1628,7 @@ const inside = document.getElementById('inside');
 const inspectionButtons = [...inspectionOptions.querySelectorAll('[data-inspect]')];
 const inspectionShots = {
   engine: { position: new T.Vector3(3.35, 1.94, 1.66), target: new T.Vector3(1.69, 0.65, 0), blend: 0 },
-  cabin: { position: new T.Vector3(-.215, 1.245, -.368), target: new T.Vector3(.62, .896, -.189), blend: 0 },
+  cabin: { position: new T.Vector3(-.13, 1.115, -.34), target: new T.Vector3(.64, .895, -.15), blend: 0 },
 };
 let inspection = null;
 let cabinObstructions = [];
@@ -1775,20 +1638,131 @@ inspectionButtons.forEach(button => {
   });
 });
 
+// Independent camera for the full-screen cabin. Share the installed meshes
+// and renderer, without moving the exterior camera or rotating the cockpit.
+const panorama = document.getElementById('panorama');
+const exploreButtons = document.querySelectorAll('.explore');
+const seatButtons = panorama.querySelectorAll('[data-seat]');
+const eye = new T.PerspectiveCamera(64, 1, .012, 50);
+const seats = {
+  driver: [-.13, 1.115, -.34, .26, -.29],
+  passenger: [-.13, 1.115, .34, -.30, -.27],
+  rear: [-.85, 1.09, 0, 0, -.16]
+};
+let seat = 'driver', yaw = 0, pitch = 0, magnification = 1;
+let lookDirty = true, cabinAspect = 0, scrollFraction = 0;
+const fingers = new Map();
+function chooseSeat(name) {
+  seat = name;
+  const [x,y,z,heading,elevation] = seats[name];
+  eye.position.set(x,y,z);
+  yaw = heading; pitch = elevation; magnification = 1;
+  seatButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.seat === seat)));
+  lookDirty = true;
+}
+function turn(dx,dy) {
+  yaw += dx;
+  pitch = T.MathUtils.clamp(pitch + dy, -1.51, 1.51);
+  lookDirty = true;
+}
+function zoomLook(scale) {
+  magnification = T.MathUtils.clamp(magnification * scale, .8, 3.5);
+  lookDirty = true;
+}
+function separation() {
+  const [a,b] = fingers.values();
+  return Math.hypot(a.x-b.x,a.y-b.y);
+}
+panorama.onpointerdown = e => {
+  if (e.target.closest('button') || e.button !== 0) return;
+  panorama.setPointerCapture(e.pointerId);
+  fingers.set(e.pointerId, {x:e.clientX,y:e.clientY});
+};
+panorama.onpointermove = e => {
+  const last = fingers.get(e.pointerId);
+  if (!last) return;
+  const before = fingers.size === 2 ? separation() : 0;
+  const x = e.clientX, y = e.clientY;
+  fingers.set(e.pointerId,{x,y});
+  if (before > 0) zoomLook(separation()/before);
+  else if (fingers.size === 1) {
+    const speed = 2.35 / (Math.min(viewWidth,viewHeight) * magnification);
+    turn((last.x-x)*speed,(y-last.y)*speed);
+  }
+};
+panorama.onlostpointercapture = panorama.onpointerup = panorama.onpointercancel =
+  e => fingers.delete(e.pointerId);
+panorama.addEventListener('wheel', e => {
+  e.preventDefault();
+  zoomLook(Math.exp(-e.deltaY * (e.deltaMode ? .04 : .0015)));
+}, {passive:false});
+panorama.onkeydown = e => {
+  const step = .14 / magnification;
+  const actions = {
+    ArrowLeft:()=>turn(-step,0), ArrowRight:()=>turn(step,0),
+    ArrowUp:()=>turn(0,step), ArrowDown:()=>turn(0,-step),
+    '+':()=>zoomLook(1.2), '-':()=>zoomLook(1/1.2), Home:()=>chooseSeat(seat)
+  };
+  if (Object.hasOwn(actions,e.key)) { e.preventDefault(); actions[e.key](); }
+};
+seatButtons.forEach(b => b.onclick = () => chooseSeat(b.dataset.seat));
+document.getElementById('reset-look').onclick = () => chooseSeat(seat);
+document.getElementById('zoom-in').onclick = () => zoomLook(1.25);
+document.getElementById('zoom-out').onclick = () => zoomLook(.8);
+document.getElementById('exit-look').onclick = () => panorama.close();
+exploreButtons.forEach(b => b.onclick = () => {
+  if (!useModel || panorama.open) return;
+  scrollFraction = scrollY / Math.max(1,story.offsetHeight-innerHeight);
+  document.documentElement.classList.add('in-cabin');
+  down = false; vel = 0;
+  chooseSeat('driver');
+  panorama.showModal();
+});
+panorama.onclose = () => {
+  fingers.clear();
+  document.documentElement.classList.remove('in-cabin');
+  scrollTo(0,scrollFraction * (story.offsetHeight-innerHeight));
+  drag -= clock.getDelta() * .18;
+};
+function drawPanorama() {
+  if (!lookDirty && cabinAspect === camera.aspect) return;
+  lookDirty = false;
+  cabinAspect = eye.aspect = camera.aspect;
+  eye.fov = T.MathUtils.radToDeg(2*Math.atan(Math.max(.54,.69/eye.aspect)));
+  eye.zoom = magnification;
+  eye.updateProjectionMatrix();
+  const flat = Math.cos(pitch);
+  eye.lookAt(eye.position.x + flat*Math.cos(yaw), eye.position.y + Math.sin(pitch),
+    eye.position.z + flat*Math.sin(yaw));
+  const interior = parts.m_interior;
+  // Keep the existing studio visible through the windows.
+  scene.add(interior);
+  car.visible = false;
+  const roofHeight = cabinRoof.position.y;
+  cabinRoof.position.y = 0;
+  try { renderer.render(scene,eye); }
+  finally {
+    cabinRoof.position.y = roofHeight;
+    car.visible = true;
+    car.add(interior);
+  }
+}
+
 // drag rotate
 let drag = 0, vel = 0, down = false, lx = 0;
 const ptr = { x: 0, y: 0 };
-addEventListener('pointermove', e => { ptr.x = e.clientX / innerWidth - 0.5; ptr.y = e.clientY / innerHeight - 0.5; if (down && e.pointerType === 'mouse') { vel = (e.clientX - lx) * 0.008; drag += vel; lx = e.clientX; } });
-addEventListener('pointerdown', e => { down = true; lx = e.clientX; });
+addEventListener('pointermove', e => { if (panorama.open) return; ptr.x = e.clientX / innerWidth - 0.5; ptr.y = e.clientY / innerHeight - 0.5; if (down && e.pointerType === 'mouse') { vel = (e.clientX - lx) * 0.008; drag += vel; lx = e.clientX; } });
+addEventListener('pointerdown', e => { if (panorama.open) return; down = true; lx = e.clientX; });
 addEventListener('pointerup', () => down = false);
-addEventListener('touchstart', e => { down = true; lx = e.touches[0].clientX; }, { passive: true });
-addEventListener('touchmove', e => { if (!down) return; const x = e.touches[0].clientX; vel = (x - lx) * 0.01; drag += vel; lx = x; }, { passive: true });
+addEventListener('touchstart', e => { if (panorama.open) return; down = true; lx = e.touches[0].clientX; }, { passive: true });
+addEventListener('touchmove', e => { if (panorama.open) return; if (!down) return; const x = e.touches[0].clientX; vel = (x - lx) * 0.01; drag += vel; lx = x; }, { passive: true });
 addEventListener('touchend', () => down = false);
 
 let viewWidth = 0, viewHeight = 0;
 function resize() {
   const width = canvas.clientWidth, height = canvas.clientHeight;
   if (!width || !height || (width === viewWidth && height === viewHeight)) return;
+  lookDirty = true;
   viewWidth = width;
   viewHeight = height;
   const limit = renderScaleLimit();
@@ -1889,6 +1863,7 @@ function adapt(raw) {
 let lastRender = -Infinity;
 function frame(now) {
   if (ready) requestAnimationFrame(frame);
+  if (panorama.open) { resize(); drawPanorama(); return; }
   const max = Math.max(1, story.offsetHeight - innerHeight);
   const target = T.MathUtils.clamp(scrollY / max, 0, 1);
   const staticView = MOBILE && wake === 1 && !down && Math.abs(target - cur) < 0.001 &&
@@ -1918,10 +1893,8 @@ function frame(now) {
   inspectionOptions.hidden = !canInspect;
   if (!canInspect) inspection = null;
   inside.toggleAttribute('data-inspection', Boolean(inspection));
-  if (cockpit) cockpit.visible = inspection === 'cabin';
   if (inspection === 'cabin' && cabinObstructions.length === 0) {
     cabinObstructions = Object.values(parts).filter(part => part !== parts.m_interior && part.visible);
-    if (cabinHeadliner?.visible) cabinObstructions.push(cabinHeadliner);
     cabinObstructions.forEach(part => { part.visible = false; });
   } else if (inspection !== 'cabin' && cabinObstructions.length) {
     cabinObstructions.forEach(part => { part.visible = true; });
@@ -1962,6 +1935,11 @@ function frame(now) {
   drivetrain.forEach(k => { if (parts[k]) parts[k].visible = true; });
   if (useModel) {
     const xr = ex;
+    if (cabinRoof) {
+      // The ABT roof moves in metres, the lining in the donor's local units.
+      cabinRoof.position.y = inspection === 'cabin' ? 0 : parts.m_roof.position.y / cabinRoof.parent.scale.y;
+    }
+    if (parts.m_undertray) parts.m_undertray.visible = xr < 0.04;
     if (dtGroup) dtGroup.visible = xr > 0.01 && inspection !== 'cabin';
     ghostMats.forEach(m => {
       const o = m.userData.op, tr = m.userData.op < 1;
@@ -1973,6 +1951,8 @@ function frame(now) {
     dtSpin.halfs.forEach(o => o.rotation.z += dt * 8 * xr);
     if (battGlow) battGlow.emissiveIntensity = 0.5 + Math.sin(t * 3) * 0.3;
   }
+  const allowExplore = ready && useModel && p >= .95 && openingTime >= 6;
+  exploreButtons.forEach(b => { if (b.disabled !== !allowExplore) b.disabled = !allowExplore; });
   const designPreview = p >= 0.16 && p < 0.30;
   if (!designPreview) spoilerOverride = null;
   speedSpoiler = speedSpoiler ? simulatedSpeed > 60 : simulatedSpeed >= 100;
@@ -2038,8 +2018,7 @@ function frame(now) {
     shot.blend = T.MathUtils.lerp(shot.blend, name === inspection ? 1 : 0, Math.min(1, dt * 7));
     cP.lerp(shot.position, shot.blend); cL.lerp(shot.target, shot.blend);
   });
-  // Fit the steering wheel and centre stack together on portrait displays.
-  const cabinZoom = Math.min(.81, camera.aspect * Math.tan(camera.fov * PI / 360) / .605);
+  const cabinZoom = Math.min(.64, camera.aspect * Math.tan(camera.fov * PI / 360) / .69);
   const zoom = T.MathUtils.lerp(1, cabinZoom, inspectionShots.cabin.blend);
   if (camera.zoom !== zoom) { camera.zoom = zoom; camera.updateProjectionMatrix(); }
   camera.position.copy(cP); camera.lookAt(cL);
@@ -2096,9 +2075,10 @@ function frame(now) {
 }
 // Keep the intro opaque until the actual model has rendered its first frame.
 loadRS7([
-  {url: Q.model, bytes: MOBILE ? 6305394 : 9664126, wrapped: true}
-]).then(async ([body]) => {
-  onModel(body);
+  {url: Q.model, bytes: MOBILE ? 6467316 : 8107060},
+  {url: 'abt/cabin.glb?v=1', bytes: 1383560}
+]).then(async ([body, cabin]) => {
+  onModel(body, cabin.scene);
   await new Promise(requestAnimationFrame);
   frame(performance.now());
   introEl.classList.add('ready');

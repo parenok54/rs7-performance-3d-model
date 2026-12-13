@@ -114,9 +114,56 @@
   }
   #intro.hide { opacity:0; pointer-events:none; }
   #err { display:none; position:fixed; inset:0; z-index:30; background:var(--bg); padding:40px; text-align:center; align-items:center; justify-content:center; color:var(--mute); }
+  .explore { min-height:44px; margin:14px 0 0; padding:12px 20px; background:#0c0d13dc; letter-spacing:.2em; }
+  .explore::before { content:"360°"; color:#ff5264; font-weight:600; letter-spacing:.03em; }
+  .explore:disabled { visibility:hidden; }
+  .end-actions { display:flex; flex-wrap:wrap; gap:12px; align-items:end; }
+  .end-actions .btn { margin-top:0; min-height:48px; }
+  html.in-cabin, html.in-cabin body { overflow:hidden; overscroll-behavior:none; }
+  .in-cabin body > :not(#gl,#panorama) { visibility:hidden; }
+  #panorama { position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none;
+    border:0; background:transparent; color:var(--fg); touch-action:none; user-select:none; cursor:grab; }
+  #panorama::backdrop { background:transparent; }
+  #panorama:active { cursor:grabbing; }
+  #panorama button { min-height:44px; min-width:44px; padding:0 14px; background:#090b10e6; border:1px solid #ffffff47;
+    border-radius:24px; font:500 12px system-ui,sans-serif; color:white; cursor:pointer; }
+  #panorama button[aria-pressed=true] { color:#08090d; background:var(--fg); }
+  #panorama button:focus-visible { outline:2px solid #ff5165; }
+  .cab-bar,.cab-tools,.seat-list { display:flex; gap:5px; align-items:center; justify-content:center; }
+  .cab-bar { position:absolute; inset:max(12px,env(safe-area-inset-top)) 14px auto; justify-content:space-between; }
+  .cab-tools button:not(#reset-look) { font-size:20px !important; }
+  .cab-bottom { position:absolute; bottom:max(14px,env(safe-area-inset-bottom)); width:100%; text-align:center; pointer-events:none; }
+  .cab-bottom p { font-size:12px; text-shadow:0 1px 4px black; margin:0 auto 10px; }
+  .seat-list button { pointer-events:auto; }
+  .overview-actions { position:absolute; left:0; width:100%; top:calc(84dvh - 92px); }
+  .overview-actions .explore { margin:0; }
+  @media(max-height:520px) {
+    .cab-bottom p, .sec[data-name=Overview] .lead { display:none; }
+    .overview-actions { top:calc(83dvh - 76px); }
+    .sec[data-name=Overview] .eyebrow { display:none; }
+    .sec[data-name=Overview] h2 { font-size:6vh; }
+  }
 </style>
 </head>
 <body class="opening">
+<dialog id="panorama" aria-label="360° interior view" aria-describedby="cab-help">
+  <div class="cab-bar">
+    <button id="exit-look" type="button" autofocus>‹ Back</button>
+    <div class="cab-tools">
+      <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+      <button type="button" id="reset-look">Reset</button>
+      <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+    </div>
+  </div>
+  <div class="cab-bottom">
+    <p id="cab-help">Drag to look around · Pinch or scroll to zoom</p>
+    <div class="seat-list" role="group" aria-label="Seat">
+      <button type="button" data-seat="driver">Driver</button>
+      <button type="button" data-seat="passenger">Passenger</button>
+      <button type="button" data-seat="rear">Rear seats</button>
+    </div>
+  </div>
+</dialog>
 <canvas id="gl"></canvas>
 <div id="intro"><div class="w">Loading</div><div class="bar"><i id="introBar"></i></div>
   <div id="startWrap"><button id="startBtn">Engine<b>Start</b>Stop</button><button id="quiet">No sound</button></div></div>
@@ -176,7 +223,10 @@
   <div class="eyebrow">Gloss black · Carbon</div>
   <h2>See it from <em>every angle</em></h2>
   <p class="lead">Drag with your finger or mouse. Full specs below.</p>
-  <p style="margin-top:14px;font-size:10px;letter-spacing:.2em;color:var(--mute)">Body: RADMATTER12 · CC BY<br>Cabin: Ddiaz Design · CC BY-NC-SA 4.0</p>
+  <div class="overview-actions">
+    <button type="button" class="btn explore" aria-haspopup="dialog" aria-controls="panorama" disabled>Explore cabin</button>
+    <p style="margin-top:14px;font-size:10px;letter-spacing:.2em;color:var(--mute)">Body: RADMATTER12 · CC BY<br>Cabin: Ddiaz Design · CC BY-NC-SA 4.0</p>
+  </div>
 </section>
 
 <div class="label" data-part="engine">V8 4.0 TFSI biturbo</div>
@@ -255,7 +305,7 @@
         </div>
       </div>
     </div>
-    <button class="btn" id="toTop">Back to top ↑</button>
+    <div class="end-actions"><button type="button" class="btn explore" aria-haspopup="dialog" aria-controls="panorama" disabled>Explore cabin</button><button class="btn" id="toTop">Back to top ↑</button></div>
     <footer>
       Unofficial fan project, made for fun. Not affiliated with AUDI AG. Audi, RS 7, quattro and tiptronic are trademarks of AUDI AG.
       3D model: <a href="https://sketchfab.com/3d-models/rs7-rabt-ef38e725155f428aa2eb2cc55c1bcf9c">“RS7-R+ABT”</a> by <a href="https://sketchfab.com/RADMATTER12">RADMATTER12</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Changes: model simplified, split into parts, recoloured, animations added.<br>
@@ -1551,20 +1601,131 @@ inspectionButtons.forEach(button => {
   });
 });
 
+// Independent camera for the full-screen cabin. Share the installed meshes
+// and renderer, without moving the exterior camera or rotating the cockpit.
+const panorama = document.getElementById('panorama');
+const exploreButtons = document.querySelectorAll('.explore');
+const seatButtons = panorama.querySelectorAll('[data-seat]');
+const eye = new T.PerspectiveCamera(64, 1, .012, 50);
+const seats = {
+  driver: [-.13, 1.115, -.34, .26, -.29],
+  passenger: [-.13, 1.115, .34, -.30, -.27],
+  rear: [-.85, 1.09, 0, 0, -.16]
+};
+let seat = 'driver', yaw = 0, pitch = 0, magnification = 1;
+let lookDirty = true, cabinAspect = 0, scrollFraction = 0;
+const fingers = new Map();
+function chooseSeat(name) {
+  seat = name;
+  const [x,y,z,heading,elevation] = seats[name];
+  eye.position.set(x,y,z);
+  yaw = heading; pitch = elevation; magnification = 1;
+  seatButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.seat === seat)));
+  lookDirty = true;
+}
+function turn(dx,dy) {
+  yaw += dx;
+  pitch = T.MathUtils.clamp(pitch + dy, -1.51, 1.51);
+  lookDirty = true;
+}
+function zoomLook(scale) {
+  magnification = T.MathUtils.clamp(magnification * scale, .8, 3.5);
+  lookDirty = true;
+}
+function separation() {
+  const [a,b] = fingers.values();
+  return Math.hypot(a.x-b.x,a.y-b.y);
+}
+panorama.onpointerdown = e => {
+  if (e.target.closest('button') || e.button !== 0) return;
+  panorama.setPointerCapture(e.pointerId);
+  fingers.set(e.pointerId, {x:e.clientX,y:e.clientY});
+};
+panorama.onpointermove = e => {
+  const last = fingers.get(e.pointerId);
+  if (!last) return;
+  const before = fingers.size === 2 ? separation() : 0;
+  const x = e.clientX, y = e.clientY;
+  fingers.set(e.pointerId,{x,y});
+  if (before > 0) zoomLook(separation()/before);
+  else if (fingers.size === 1) {
+    const speed = 2.35 / (Math.min(viewWidth,viewHeight) * magnification);
+    turn((last.x-x)*speed,(y-last.y)*speed);
+  }
+};
+panorama.onlostpointercapture = panorama.onpointerup = panorama.onpointercancel =
+  e => fingers.delete(e.pointerId);
+panorama.addEventListener('wheel', e => {
+  e.preventDefault();
+  zoomLook(Math.exp(-e.deltaY * (e.deltaMode ? .04 : .0015)));
+}, {passive:false});
+panorama.onkeydown = e => {
+  const step = .14 / magnification;
+  const actions = {
+    ArrowLeft:()=>turn(-step,0), ArrowRight:()=>turn(step,0),
+    ArrowUp:()=>turn(0,step), ArrowDown:()=>turn(0,-step),
+    '+':()=>zoomLook(1.2), '-':()=>zoomLook(1/1.2), Home:()=>chooseSeat(seat)
+  };
+  if (Object.hasOwn(actions,e.key)) { e.preventDefault(); actions[e.key](); }
+};
+seatButtons.forEach(b => b.onclick = () => chooseSeat(b.dataset.seat));
+document.getElementById('reset-look').onclick = () => chooseSeat(seat);
+document.getElementById('zoom-in').onclick = () => zoomLook(1.25);
+document.getElementById('zoom-out').onclick = () => zoomLook(.8);
+document.getElementById('exit-look').onclick = () => panorama.close();
+exploreButtons.forEach(b => b.onclick = () => {
+  if (!useModel || panorama.open) return;
+  scrollFraction = scrollY / Math.max(1,story.offsetHeight-innerHeight);
+  document.documentElement.classList.add('in-cabin');
+  down = false; vel = 0;
+  chooseSeat('driver');
+  panorama.showModal();
+});
+panorama.onclose = () => {
+  fingers.clear();
+  document.documentElement.classList.remove('in-cabin');
+  scrollTo(0,scrollFraction * (story.offsetHeight-innerHeight));
+  drag -= clock.getDelta() * .18;
+};
+function drawPanorama() {
+  if (!lookDirty && cabinAspect === camera.aspect) return;
+  lookDirty = false;
+  cabinAspect = eye.aspect = camera.aspect;
+  eye.fov = T.MathUtils.radToDeg(2*Math.atan(Math.max(.54,.69/eye.aspect)));
+  eye.zoom = magnification;
+  eye.updateProjectionMatrix();
+  const flat = Math.cos(pitch);
+  eye.lookAt(eye.position.x + flat*Math.cos(yaw), eye.position.y + Math.sin(pitch),
+    eye.position.z + flat*Math.sin(yaw));
+  const interior = parts.m_interior;
+  // Keep the existing studio visible through the windows.
+  scene.add(interior);
+  car.visible = false;
+  const roofHeight = cabinRoof.position.y;
+  cabinRoof.position.y = 0;
+  try { renderer.render(scene,eye); }
+  finally {
+    cabinRoof.position.y = roofHeight;
+    car.visible = true;
+    car.add(interior);
+  }
+}
+
 // drag rotate
 let drag = 0, vel = 0, down = false, lx = 0;
 const ptr = { x: 0, y: 0 };
-addEventListener('pointermove', e => { ptr.x = e.clientX / innerWidth - 0.5; ptr.y = e.clientY / innerHeight - 0.5; if (down && e.pointerType === 'mouse') { vel = (e.clientX - lx) * 0.008; drag += vel; lx = e.clientX; } });
-addEventListener('pointerdown', e => { down = true; lx = e.clientX; });
+addEventListener('pointermove', e => { if (panorama.open) return; ptr.x = e.clientX / innerWidth - 0.5; ptr.y = e.clientY / innerHeight - 0.5; if (down && e.pointerType === 'mouse') { vel = (e.clientX - lx) * 0.008; drag += vel; lx = e.clientX; } });
+addEventListener('pointerdown', e => { if (panorama.open) return; down = true; lx = e.clientX; });
 addEventListener('pointerup', () => down = false);
-addEventListener('touchstart', e => { down = true; lx = e.touches[0].clientX; }, { passive: true });
-addEventListener('touchmove', e => { if (!down) return; const x = e.touches[0].clientX; vel = (x - lx) * 0.01; drag += vel; lx = x; }, { passive: true });
+addEventListener('touchstart', e => { if (panorama.open) return; down = true; lx = e.touches[0].clientX; }, { passive: true });
+addEventListener('touchmove', e => { if (panorama.open) return; if (!down) return; const x = e.touches[0].clientX; vel = (x - lx) * 0.01; drag += vel; lx = x; }, { passive: true });
 addEventListener('touchend', () => down = false);
 
 let viewWidth = 0, viewHeight = 0;
 function resize() {
   const width = canvas.clientWidth, height = canvas.clientHeight;
   if (!width || !height || (width === viewWidth && height === viewHeight)) return;
+  lookDirty = true;
   viewWidth = width;
   viewHeight = height;
   const limit = renderScaleLimit();
@@ -1670,6 +1831,7 @@ function adapt(raw) {
 let lastRender = -Infinity;
 function frame(now) {
   requestAnimationFrame(frame);
+  if (panorama.open) { resize(); drawPanorama(); return; }
   const max = Math.max(1, story.offsetHeight - innerHeight);
   const target = T.MathUtils.clamp(scrollY / max, 0, 1);
   const staticView = MOBILE && wake === 1 && !down && Math.abs(target - cur) < 0.001 &&
@@ -1757,6 +1919,8 @@ function frame(now) {
     dtSpin.halfs.forEach(o => o.rotation.z += dt * 8 * xr);
     if (battGlow) battGlow.emissiveIntensity = 0.5 + Math.sin(t * 3) * 0.3;
   }
+  const allowExplore = ready && useModel && p >= .95 && openingTime >= 6;
+  exploreButtons.forEach(b => { if (b.disabled !== !allowExplore) b.disabled = !allowExplore; });
   const designPreview = p >= 0.16 && p < 0.30;
   if (!designPreview) spoilerOverride = null;
   speedSpoiler = speedSpoiler ? simulatedSpeed > 60 : simulatedSpeed >= 100;

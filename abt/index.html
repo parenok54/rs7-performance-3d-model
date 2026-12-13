@@ -168,7 +168,8 @@
 <div id="intro"><div class="w">Loading</div><div class="bar"><i id="introBar"></i></div>
   <div id="startWrap"><button id="startBtn">Engine<b>Start</b>Stop</button><button id="quiet">No sound</button></div></div>
 <button type="button" id="skip-intro" hidden>Skip intro ›</button>
-<div id="err">Could not start 3D. Please open this page in Chrome.</div>
+<div id="err" role="alert"><div>Could not load the 3D scene.<br>
+  <button type="button" class="btn" onclick="location.reload()">Retry</button></div></div>
 
 <header>
   <div class="brand">RS<i>·</i>7 Sportback</div>
@@ -320,12 +321,14 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="model-loader.js?v=1"></script>
 <script src="decoder.js"></script>
 <script src="engine-audio.js?v=recording-1"></script>
 <script src="studio-light.js"></script>
 <script>
 (function () {
-if (!window.THREE) { document.getElementById('err').style.display = 'flex'; return; }
+if (!window.THREE || !THREE.GLTFLoader || !window.MeshoptDecoder ||
+    typeof loadRS7 !== 'function' || typeof studioLight === 'undefined' || typeof engineAudio === 'undefined') { document.getElementById('err').style.display = 'flex'; return; }
 const T = THREE, PI = Math.PI;
 const canvas = document.getElementById('gl');
 // ---------- Quality tier ----------
@@ -654,7 +657,7 @@ Object.values(parts).forEach(p => p.userData.base = p.position.clone());
 
 
 // ---------- Real 3D model (CC BY, Res1n) ----------
-let modelReady = false, modelFailed = false, useModel = false, spoilerRig = null;
+let useModel = false, spoilerRig = null;
 const drivetrain = ['engine', 'gearbox', 'shaft', 'diff', 'strut', 'battery'];
 const interiorMat = new T.MeshStandardMaterial({ color: 0x10131a, roughness: 0.78, envMapIntensity: 0.55 });
 const leatherMat = new T.MeshStandardMaterial({ color: 0x101014, roughness: 0.66, envMapIntensity: 0.6 });
@@ -1170,7 +1173,7 @@ function onModel(gltf, donor) {
 
   buildSpoiler(groups.trunk);
   [paint, realGlass, chromeMat, blackM, sealMat, silverM, interiorMat, leatherMat].forEach(m => { m.userData.op = m.opacity; ghostMats.push(m); });
-  useModel = true; modelReady = true;
+  useModel = true;
 }
 // deploying rear spoiler: the model's boot lid is one mesh, so cut its rear lip out into a separate part
 function buildSpoiler(g) {
@@ -1374,21 +1377,6 @@ function poseSpoiler(extension) {
     rod.scale.x = exposed / 0.08;
   });
 }
-function loadModel() {
-  if (!T.GLTFLoader || !window.MeshoptDecoder) { modelFailed = true; return; }
-  const fail = error => {
-    console.error(error);
-    modelFailed = true;
-    document.getElementById('err').style.display = 'flex';
-  };
-  window.MeshoptDecoder.ready.then(() => {
-    const loader = new T.GLTFLoader().setMeshoptDecoder(window.MeshoptDecoder);
-    return Promise.all([loader.loadAsync(Q.model), loader.loadAsync('abt/cabin.glb?v=1')])
-      .then(([body, cabin]) => onModel(body, cabin.scene));
-  }).catch(fail);
-}
-loadModel();
-
 // ---------- Floor ----------
 // The curved studio wall has a diffuse haze above a recessed red light strip.
 const wallCanvas = document.createElement('canvas');
@@ -1746,14 +1734,8 @@ function resize() {
 resize();
 
 // intro
-const introEl = document.getElementById('intro'), introBar = document.getElementById('introBar');
-const t0 = performance.now(); let ready = 0;
-(function load() {
-  const el = performance.now() - t0; const k = Math.min(el / 1500, (modelReady || modelFailed || el > 15000) ? 1 : 0.9);
-  introBar.style.width = (k * 100) + '%';
-  if (k < 1) requestAnimationFrame(load); else introEl.classList.add('ready');
-})();
-
+const introEl = document.getElementById('intro');
+let ready = 0;
 
 // ---------- Engine sound and ignition ----------
 let ignitionAt = null, muted = true, previousSpeed = 0;
@@ -1789,13 +1771,14 @@ addEventListener('keydown', event => { if (event.key === 'Escape') skipOpening()
 addEventListener('scroll', skipOpening, { passive: true });
 
 const go = withSound => {
-  if (ready) return;
+  if (ready || !introEl.classList.contains('ready')) return;
   introEl.classList.add('hide');
   introEl.inert = true;
   skipIntro.hidden = false;
   if (reducedMotion.matches || scrollY > 0) skipOpening();
   else skipIntro.focus({ preventScroll: true });
   ready = ignitionAt = performance.now();
+  requestAnimationFrame(frame);
   sndBtn.disabled = false;
   setMuted(!withSound);
 };
@@ -1830,7 +1813,7 @@ function adapt(raw) {
 
 let lastRender = -Infinity;
 function frame(now) {
-  requestAnimationFrame(frame);
+  if (ready) requestAnimationFrame(frame);
   if (panorama.open) { resize(); drawPanorama(); return; }
   const max = Math.max(1, story.offsetHeight - innerHeight);
   const target = T.MathUtils.clamp(scrollY / max, 0, 1);
@@ -2041,7 +2024,19 @@ function frame(now) {
   }
   renderer.render(scene, camera);
 }
-requestAnimationFrame(frame);
+// Keep the intro opaque until the actual model has rendered its first frame.
+loadRS7([
+  {url: Q.model, bytes: MOBILE ? 6467316 : 8107060},
+  {url: 'abt/cabin.glb?v=1', bytes: 1383560}
+]).then(async ([body, cabin]) => {
+  onModel(body, cabin.scene);
+  await new Promise(requestAnimationFrame);
+  frame(performance.now());
+  introEl.classList.add('ready');
+}).catch(error => {
+  console.error(error);
+  document.getElementById('err').style.display = 'flex';
+});
 })();
 </script>
 </body>

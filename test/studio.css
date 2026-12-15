@@ -3,14 +3,8 @@
 body.waiting,html:has(#chapters[open]){overflow:hidden}
 button{font-family:inherit}
 button:focus-visible{outline:2px solid white;outline-offset:5px}
-#intro{overflow:hidden;background:#090a0c;justify-content:end;padding-bottom:5dvh}
-#intro::before{content:'';position:absolute;inset:0;background:center 52% / min(134vw,178dvh) auto no-repeat url(studio.webp);pointer-events:none}
-#intro::after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 74%,#04050799);pointer-events:none}
-#intro>*{z-index:1}
-.coverTitle{position:absolute;top:7dvh;text-align:center}
-.coverTitle h1,.sec h1{font-size:min(11.6vw,19.5dvh);font-weight:185;letter-spacing:-.077em;line-height:1.04;padding:0 .1em .2em;background:linear-gradient(164deg,#fff 13%,#999a9e 32%,white 57%,#999 85%);background-clip:text;color:transparent}
+.sec h1{font-size:min(11.6vw,19.5dvh);font-weight:185;letter-spacing:-.077em;line-height:1.04;padding:0 .1em .2em;background:linear-gradient(164deg,#fff 13%,#999a9e 32%,white 57%,#999 85%);background-clip:text;color:transparent}
 .edition{font-weight:460;font-size:min(1.34vw,2.38dvh);text-transform:uppercase;letter-spacing:1.15em;padding-left:1.15em;margin-top:-1.2em}
-body.opening.waiting header{visibility:visible}
 header{z-index:23;padding:1.5dvh var(--gutter);mix-blend-mode:normal;color:white}
 body:not(.waiting) header{background:linear-gradient(#06070ad9,transparent)}
 .brand{display:flex;align-items:center;gap:.18em;font-weight:790;font-size:clamp(22px,2.6vw,52px);line-height:1;letter-spacing:-.06em;transform:skew(-19deg) scaleX(1.22);transform-origin:left}
@@ -19,20 +13,11 @@ body:not(.waiting) header{background:linear-gradient(#06070ad9,transparent)}
 #sndBtn,#menuBtn,#closeMenu,.counter{display:flex;align-items:center;gap:.8em;min-height:44px;padding:0;font:500 var(--small) Montserrat,sans-serif;letter-spacing:.13em;text-transform:uppercase;background:none;border:none;color:#fff;cursor:pointer}
 #sndBtn::after{content:'';width:1.45em;height:1.2em;background:linear-gradient(currentColor,currentColor) 0 60%/9% 45%,linear-gradient(currentColor,currentColor) 25% 50%/9% 100%,linear-gradient(currentColor,currentColor) 50% 60%/9% 68%,linear-gradient(currentColor,currentColor) 75% 65%/9% 40%,linear-gradient(currentColor,currentColor) 100% 55%/9% 76%;background-repeat:no-repeat}
 #menuBtn::after{content:'';width:1.75em;height:.51em;border-block:1.5px solid}
-#startWrap{flex-direction:row;gap:3.4vw}
-#startBtn{width:auto;height:clamp(48px,7.3dvh,82px);padding:0 3.3vw;display:flex;align-items:center;gap:1em;background:var(--red);border:0;border-radius:2px;font:680 clamp(12px,1.28vw,24px) Montserrat,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:white;transition:background .2s}
-#startBtn:hover{background:#ff1831}
-#startBtn svg{width:1.42em;height:1.42em}
-#startBtn::before{display:none}
-#quiet{padding:12px 0;color:white;text-transform:none;letter-spacing:.025em;font-size:clamp(13px,1.32vw,24px);font-weight:400;text-decoration:underline;text-underline-offset:.45em;text-decoration-thickness:1px}
-#quiet:hover{color:#ddd}
-#intro .w{letter-spacing:.22em;color:#fff;font-weight:500}
-#intro .bar{margin:14px auto 2vh;width:min(240px,50vw);height:2px;background:#ffffff42}
 .signature,.counter{position:fixed;z-index:22;bottom:2.6dvh;right:var(--gutter);font-variant-numeric:tabular-nums}
 .signature{left:var(--gutter);right:auto;font-size:clamp(9px,.76vw,14px);text-transform:uppercase;letter-spacing:.27em;font-weight:550;line-height:44px}
 .counter::before{content:'';height:1px;width:3.8em;background:#ddd}
 #pct{font-weight:520}
-body.opening:not(.waiting) :is(.signature,.counter),body.inSpecs :is(.signature,.counter){display:none}
+body.opening :is(.signature,.counter),body.inSpecs :is(.signature,.counter){display:none}
 #chapters{position:fixed;inset:0 0 0 auto;margin:0;width:min(100%,510px);height:100dvh;max-width:none;max-height:none;background:#0c0d10fa;color:white;border:0;padding:2vh var(--gutter) 40px;overscroll-behavior:contain}
 #chapters::backdrop{background:#02030599;backdrop-filter:blur(8px)}
 #closeMenu{margin-left:auto;margin-bottom:6vh}
@@ -65,23 +50,12 @@ p.lead,#inside .lead{color:#e0e0e3;font-weight:400;line-height:1.5}
 .row{font-weight:400;gap:12px}
 .row dd{font-variant-numeric:tabular-nums}
 #toTop{background:var(--red);color:white;border:none}
-@media(min-aspect-ratio:18/10){
-  #intro::before{mask-image:linear-gradient(90deg,transparent,black calc(50% - 71dvh),black calc(50% + 71dvh),transparent)}
-}
 @media(max-aspect-ratio:4/3){
-  #intro::before{background-size:134vw auto;background-position:center 51%;mask-image:linear-gradient(transparent calc(51% - 38vw),black calc(51% - 25vw),black calc(51% + 23vw),transparent calc(51% + 38vw))}
-  .coverTitle{top:calc(51% - 34vw)}
-  .coverTitle h1,.sec h1{font-size:15.4vw}
+  .sec h1{font-size:15.4vw}
   .edition{font-size:1.8vw}
-  #intro{padding-bottom:max(9dvh,calc(49dvh - 37vw))}
 }
 @media(max-aspect-ratio:3/4){
-  .coverTitle{top:19dvh}
-  .coverTitle h1{font-size:18vw}
   .edition{font-size:2.1vw;letter-spacing:.89em;padding-left:.89em;margin-top:0}
-  #intro{padding-bottom:11dvh}
-  #startWrap{flex-direction:column;gap:10px}
-  #startBtn{width:min(72vw,300px);justify-content:center;height:54px;font-size:14px}
   .sec{bottom:10dvh}
   .sec.top{top:12dvh}
   .sec.center.top{top:14dvh}
@@ -94,10 +68,6 @@ p.lead,#inside .lead{color:#e0e0e3;font-weight:400;line-height:1.5}
   .signature,.counter{bottom:1dvh}
 }
 @media(max-height:520px) and (orientation:landscape){
-  .coverTitle{top:10dvh}
-  .coverTitle h1{font-size:15dvh}
-  #intro{padding-bottom:3dvh}
-  #startBtn{height:42px}
   .signature,.counter{bottom:2dvh}
   #closeMenu{margin:0 0 0 auto}
   .sec:not(.center){max-width:43vw;bottom:8dvh}
@@ -121,7 +91,6 @@ body.inSpecs .sec,body.inSpecs .label{visibility:hidden}
   .sec:not(.top) .lead{font-size:12px}
   .sec:not(.top) h2{font-size:28px}
   .sec:not(.top){bottom:9dvh}
-  #intro{padding-bottom:9dvh}
-  .coverTitle{top:16dvh}
 }
 #sndBtn[aria-pressed=true]::after{color:var(--red)}
+#intro{background:#05060a;--red:#d0162f;--mute:#8b93a3}

@@ -6,7 +6,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RS 7 Sportback performance — Test Demo</title>
 <link rel="preload" href="test/montserrat.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="test/studio.webp" as="image">
 <style>
   :root { --bg:#05060a; --fg:#eef1f6; --mute:#8b93a3; --line:rgba(238,241,246,.14); --red:#d0162f; --blue:#4c7dff; }
   * { box-sizing:border-box; margin:0; padding:0; }
@@ -117,12 +116,12 @@
   #intro.hide { opacity:0; pointer-events:none; }
   #err { display:none; position:fixed; inset:0; z-index:30; background:var(--bg); padding:40px; text-align:center; align-items:center; justify-content:center; color:var(--mute); }
 </style>
-<link rel="stylesheet" href="test/studio.css">
+<link rel="stylesheet" href="test/studio.css?v=ignition1">
 </head>
 <body class="opening waiting">
 <canvas id="gl"></canvas>
-<div id="intro"><div class="coverTitle"><h1>Sportback</h1><div class="edition">Performance</div></div><div class="w">Loading</div><div class="bar"><i id="introBar"></i></div>
-  <div id="startWrap"><button id="startBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v9M7 5a9 9 0 1 0 10 0"/></svg>Start engine</button><button id="quiet">Continue silently</button></div></div>
+<div id="intro"><div class="w">Loading</div><div class="bar"><i id="introBar"></i></div>
+  <div id="startWrap"><button id="startBtn">Engine<b>Start</b>Stop</button><button id="quiet">No sound</button></div></div>
 <button type="button" id="skip-intro" hidden>Skip intro ›</button>
 <div id="err" role="alert"><div>Could not load the 3D scene.<br>
   <button type="button" class="btn" onclick="location.reload()">Retry</button></div></div>
@@ -1351,6 +1350,17 @@ function onModel(gltf) {
   // lamp covers: clear polycarbonate instead of the tinted body glass, so the LEDs show through
   const clearLens = new T.MeshPhysicalMaterial({ color: 0x9da9bb, transparent: true, opacity: 0.13, roughness: 0.07, metalness: 0, clearcoat: 0.85, clearcoatRoughness: 0.06, envMapIntensity: 1.2, depthWrite: false });
   ['headlightL', 'headlightR', 'taillightL', 'taillightR'].forEach(k => { const g = groups[k]; if (g) g.traverse(o => { if (o.isMesh && o.material === realGlass) o.material = clearLens; }); });
+  // The source headlight group includes bumper trim. Only the optics and
+  // their close-fitting housing belong in the isolated ignition shot.
+  groups.headlightR.traverse(o => {
+    if (!o.isMesh) return;
+    const bounds = new T.Box3().setFromObject(o);
+    if (bounds.min.z > .42 && bounds.min.y > .60 && bounds.max.z < .94 && bounds.max.x < 2.36) {
+      o.layers.enable(1);
+      if (o.material === drlStrip) bounds.getCenter(lampFocus).add(new T.Vector3(.02,-.015,-.033));
+    }
+  });
+  scene.traverse(o => { if (o.isLight) o.layers.enable(1); });
   // tail lamps: dark chrome reflector instead of bright chrome, segmented row gets its own material
   // (the segmented row is the densest red-LED mesh in each lamp; picked by rank, not a fixed vertex count, so it works for the phone model too)
   ['taillightL', 'taillightR'].forEach(k => { const g = groups[k]; if (!g) return; let seg = null;
@@ -1756,14 +1766,9 @@ document.getElementById('menuBtn').onclick = openMenu;
 document.querySelector('.counter').onclick = openMenu;
 document.getElementById('closeMenu').onclick = () => menu.close();
 menu.onclick = e => { if (e.clientX < menu.getBoundingClientRect().left) menu.close(); };
-let queuedChapter = null;
+
 function visit(index) {
   menu.close();
-  if (!introEl.classList.contains('ready')) {
-    queuedChapter = index;
-    return;
-  }
-  if (!ready) go(!muted);
   skipOpening();
   const targets = [0, .25, .43, .65, .83, 1];
   const top = index === secs.length ? document.getElementById('specs').offsetTop :
@@ -1859,11 +1864,7 @@ function setMuted(value) {
     });
   }
 }
-let soundSelected = false;
-sndBtn.addEventListener('click', () => {
-  soundSelected = true;
-  setMuted(!muted);
-});
+sndBtn.addEventListener('click', () => setMuted(!muted));
 document.addEventListener('visibilitychange', () => engineAudio.setMuted(muted || document.hidden));
 const skipIntro = document.getElementById('skip-intro');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -1895,7 +1896,7 @@ const go = withSound => {
   sndBtn.disabled = false;
   setMuted(!withSound);
 };
-document.getElementById('startBtn').addEventListener('click', () => go(!soundSelected || !muted));
+document.getElementById('startBtn').addEventListener('click', () => go(true));
 document.getElementById('quiet').addEventListener('click', () => go(false));
 // headlight beams that light the floor
 const beams = [];
@@ -1924,6 +1925,39 @@ function adapt(raw) {
   }
 }
 
+// The close-up and the driving scene share the same meshes and camera.
+const lampFocus = new T.Vector3(2.12,.73,.68);
+const lampEye = new T.Vector3();
+const shade = new T.Mesh(new T.PlaneGeometry(2,2), new T.ShaderMaterial({
+  uniforms: { amount: {value:1} }, transparent:true, depthWrite:false, depthTest:false,
+  vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader: 'uniform float amount;void main(){gl_FragColor=vec4(0.,0.,0.,amount);}'
+}));
+shade.frustumCulled = false;
+shade.renderOrder = 10000;
+shade.visible = false;
+scene.add(shade);
+function renderOpening(reveal) {
+  if (reveal >= 1) { renderer.render(scene,camera); return; }
+  const bg = scene.background;
+  try {
+    if (reveal > 0) {
+      shade.material.uniforms.amount.value = 1 - reveal;
+      shade.visible = true;
+      renderer.render(scene,camera);
+      shade.visible = false;
+      renderer.autoClear = false;
+      scene.background = null;
+    }
+    camera.layers.set(1);
+    renderer.render(scene,camera);
+  } finally {
+    camera.layers.set(0);
+    shade.visible = false;
+    renderer.autoClear = true;
+    scene.background = bg;
+  }
+}
 let lastRender = -Infinity;
 function frame(now) {
   if (ready) requestAnimationFrame(frame);
@@ -1946,7 +1980,8 @@ function frame(now) {
     else if (openingTime >= 6) document.body.classList.remove('opening');
   }
   wake = ss(0, 4, openingTime);
-  const w = 0.045 + 0.2 * ss(0.4, 1.9, openingTime) + 0.755 * ss(1.9, 4, openingTime);
+  const reveal = ss(2.68,4.38,openingTime);
+  const w = .10 + .35 * ss(0,.62,openingTime) + .55 * ss(1.85,2.65,openingTime);
 
   const ex = bump(p, 0.32, 0.41, 0.5, 0.56);
   const tun = bump(p, 0.55, 0.6, 0.69, 0.74);
@@ -1989,6 +2024,9 @@ function frame(now) {
   matrixPhase.value = ss(1.24, 1.82, sinceStart);
   const lamp = ss(1.24, 1.55, sinceStart), tail = ss(0.15, 0.65, sinceStart);
   renderer.toneMappingExposure = 0.95 * w;
+  // Keep the unlit projectors dark during the two amber sweeps.
+  const lensLevel = .035 + .965 * lamp;
+  drl.color.setScalar(lensLevel);
   drl.emissiveIntensity = 2.4 * lamp;
   tailMat.emissiveIntensity = 0.95 * tail;
   beams.forEach(b => b.intensity = 3.8 * lamp);
@@ -2028,8 +2066,7 @@ function frame(now) {
 
   if (!down) { vel *= 0.95; drag += vel; }
   car.rotation.y = fin * (t * 0.18 + drag);
-  const sinceCatch = sinceStart;
-  const shake = ig < 0 || reducedMotion.matches ? 0 : (sinceCatch < 0 ? 0.0015 : Math.max(0, 0.007 - sinceCatch * 0.012)) + 0.0006;
+  const shake = ig < 0 || reducedMotion.matches ? 0 : reveal * .0006;
   car.position.y = tun * Math.sin(t * 40) * 0.004 + Math.sin(t * 57) * shake;
   car.rotation.z = Math.sin(t * 31) * shake * 0.6;
 
@@ -2041,9 +2078,9 @@ function frame(now) {
   }
   sGeo.attributes.position.needsUpdate = true;
   sMat.opacity = tun * 0.9; streaks.visible = tun > 0.01;
-  updateVapor(sinceCatch, ex);
+  updateVapor(sinceStart, ex);
   redRim.intensity = 1.15 * w * (1 - ex);
-  reflectionAmount.value = (1 - ss(0, 0.3, ex)) * w;
+  reflectionAmount.value = (1 - ss(0, 0.3, ex)) * reveal;
   contact.material.opacity = (inspection === 'cabin' ? 0 : 1 - 0.62 * ex);
   ringMat.opacity = fin * 0.24;
   ring2Mat.opacity = fin * 0.10;
@@ -2061,18 +2098,16 @@ function frame(now) {
     cL.y += .52*spread;
   }
   if (!touch) { cP.x += ptr.x * 0.5; cP.y -= ptr.y * 0.3; }
-  // Start low at the grille, then orbit on a widening arc to the normal hero pose.
   if (openingTime < 6.6) {
-    const arc = T.MathUtils.smootherstep(openingTime, 1.6, 6.6);
-    const pull = T.MathUtils.smootherstep(openingTime, 2.2, 6.6);
-    // Leave space around the mirrors on narrow screens.
-    const halfWidth = Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
-    const startRadius = Math.max(5.2, 2.5 + 1.12 / halfWidth);
-    const radius = T.MathUtils.lerp(startRadius, Math.hypot(cP.x, cP.z), pull);
-    const angle = T.MathUtils.lerp(-0.23, Math.atan2(cP.z, cP.x), arc);
-    cP.set(radius * Math.cos(angle), T.MathUtils.lerp(0.82, cP.y, pull), radius * Math.sin(angle));
-    cL.x = T.MathUtils.lerp(1.45, cL.x, pull);
-    cL.y = T.MathUtils.lerp(0.68, cL.y, pull);
+    const pull = T.MathUtils.smootherstep(openingTime,2.36,6.6);
+    const drift = ss(0,3.5,openingTime);
+    const angle = .49 + .17 * drift;
+    const halfHeight = Math.tan(camera.fov * PI / 360);
+    const distance = Math.max(.68, .378 / (halfHeight * camera.aspect));
+    lampEye.set(Math.cos(angle), .15 + .075*drift, Math.sin(angle))
+      .multiplyScalar(distance).add(lampFocus);
+    cP.lerp(lampEye,1-pull);
+    cL.lerp(lampFocus,1-pull);
   }
   Object.entries(inspectionShots).forEach(([name, shot]) => {
     shot.blend = T.MathUtils.lerp(shot.blend, name === inspection ? 1 : 0, Math.min(1, dt * 7));
@@ -2141,17 +2176,17 @@ function frame(now) {
     renderer.render(reflectionScene, camera);
     renderer.setRenderTarget(null);
   }
-  renderer.render(scene, camera);
+  renderOpening(reveal);
 }
 // Keep the intro opaque until the actual model has rendered its first frame.
 loadRS7([
   {url: Q.model, bytes: MOBILE ? 6305394 : 9664126, wrapped: true}
 ]).then(async ([body]) => {
   onModel(body);
+  renderer.compile(scene, camera);
   await new Promise(requestAnimationFrame);
   frame(performance.now());
   introEl.classList.add('ready');
-  if (queuedChapter !== null) visit(queuedChapter);
 }).catch(error => {
   console.error(error);
   document.getElementById('err').style.display = 'flex';

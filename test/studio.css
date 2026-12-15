@@ -180,3 +180,4 @@ body:has(#details[open]) > :not(#details,#gl){visibility:hidden}
   .cab-bottom { position:absolute; bottom:max(14px,env(safe-area-inset-bottom)); width:100%; text-align:center; pointer-events:none; }
   .cab-bottom p { font-size:12px; text-shadow:0 1px 4px black; margin:0 auto 10px; }
   .seat-list button { pointer-events:auto; }
+#details #v8Btn{flex:.6;font-weight:650;font-style:italic}

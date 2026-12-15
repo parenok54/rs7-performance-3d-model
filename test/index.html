@@ -116,7 +116,7 @@
   #intro.hide { opacity:0; pointer-events:none; }
   #err { display:none; position:fixed; inset:0; z-index:30; background:var(--bg); padding:40px; text-align:center; align-items:center; justify-content:center; color:var(--mute); }
 </style>
-<link rel="stylesheet" href="test/studio.css?v=body1">
+<link rel="stylesheet" href="test/studio.css?v=bay1">
 </head>
 <body class="opening waiting">
 <dialog id="panorama" aria-label="360° interior view" aria-describedby="cab-help">
@@ -191,8 +191,9 @@
       <label>Rotation <input type="range" id="wheelSpin" min="0" max="360" value="0"><output for="wheelSpin"></output></label>
     </div>
     <div data-panel="body" hidden>
-      <p>Hood &amp; tailgate</p>
+      <p id="bodyTitle">Hood &amp; tailgate</p>
       <div class="lightModes">
+        <button id="v8Btn" aria-pressed="false" aria-label="V8 close-up">V8</button>
         <button id="hoodBtn" aria-pressed="false">Hood</button>
         <button id="hatchBtn" aria-pressed="false">Tailgate</button>
         <button id="bothBtn">Open both</button>
@@ -1081,9 +1082,187 @@ function buildDrivetrain(fx, rx, hz, wr) {
   const tankMat = M2({ color: 0xa1a497, roughness: 0.75 });
   housing(0.17, 0.115, 0.16, 0.022, tankMat, [ex - 0.28, 0.763, 0.55]);
   add(new T.CylinderGeometry(0.033, 0.037, 0.022, 12), cool, [ex - 0.28, 0.833, 0.55]);
-  add(new T.CylinderGeometry(0.038, 0.042, 0.026, 12), blk, [ex + 0.143, 0.865, -0.294]);
+  add(new T.CylinderGeometry(0.038, 0.042, 0.026, 12), blk, [ex + 0.143, 0.813, -0.294]);
   pipe([[ex - 0.28, 0.743, 0.52], [ex - 0.15, 0.74, 0.445], [ex + 0.2, 0.61, 0.50],
     [coolerX - 0.05, 0.596, 0.452]], 0.018, rub);
+  // Keep the trim separate so the hot side remains visible in X-ray.
+  const trim = new T.Group();
+  g.add(trim);
+  g.userData.trim = trim;
+  const graphite = M2({color:0x141519,roughness:.74,envMapIntensity:.16});
+  const inset = M2({color:0x090a0c,roughness:.87,envMapIntensity:.09});
+  const rubber = M2({color:0x060709,roughness:.63,envMapIntensity:.18});
+  const satin = M2({color:0x292b31,roughness:.48,metalness:.36,envMapIntensity:.3});
+  const alloy = M2({color:0x636873,metalness:.73,roughness:.45,envMapIntensity:.56});
+  const cable = M2({color:0x950d0c,roughness:.56,envMapIntensity:.26});
+  // The studio softboxes are tuned for exterior paint. Attenuate their
+  // contribution on recessed trim under the open hood.
+  for(const [material,shade] of [[graphite,.185],[inset,.105],[rubber,.137],[satin,.279],[alloy,.65],[cable,.59]]) {
+    material.onBeforeCompile = shader => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <tonemapping_fragment>',
+        'gl_FragColor.rgb *= ' + shade + ';\n#include <tonemapping_fragment>');
+    };
+    material.customProgramCacheKey = () => 'engine-' + shade;
+  }
+  // Fine moulded grain, shared by the moulding and hood insulation.
+  const grain = new Uint8Array(128*128*4);
+  let seed=45;
+  for (let i=0;i<grain.length;i+=4) {
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    grain[i]=grain[i+1]=grain[i+2]=seed>>>24;
+    grain[i+3]=255;
+  }
+  const texture = new T.DataTexture(grain,128,128,T.RGBAFormat);
+  texture.wrapS=texture.wrapT=T.RepeatWrapping;
+  texture.repeat.set(5,5);
+  texture.generateMipmaps=true;
+  texture.minFilter=T.LinearMipMapLinearFilter;
+  texture.magFilter=T.LinearFilter;
+  texture.needsUpdate=true;
+  graphite.bumpMap=inset.bumpMap=texture;
+  graphite.bumpScale=inset.bumpScale=.00048;
+  g.userData.lining = graphite;
+  const pad = (x,y,z,w,h,d,m=graphite,b=.005) => housing(w,h,d,b,m,[x,y,z],trim);
+  const stud = (x,y,z,r,h,m) => add(new T.CylinderGeometry(r,r,h,16),m,[x,y,z],null,trim);
+  const hose = (points,r,m=rubber) => pipe(points,r,m,trim);
+  function panel(points,y,thickness,mat,bevel=.006) {
+    const shape = new T.Shape(points.map(([x,z])=>new T.Vector2(x,-z)));
+    const geo = new T.ExtrudeGeometry(shape,{depth:thickness,bevelSize:bevel,bevelThickness:bevel,bevelSegments:1});
+    return add(geo,mat,[0,y-thickness,0],[-PI/2,0,0],trim);
+  }
+  function symmetric(outline,...args) {
+    return panel([...outline,...outline.slice().reverse().map(([x,z])=>[x,-z])],...args);
+  }
+  // Firewall, scuttle and front lock carrier close the gaps to the fenders.
+  pad(1.22,.708,0,.1,.395,1.32,inset);
+  pad(1.311,.893,0,.13,.049,1.37,graphite).rotation.z=-.09;
+  hose([[1.34,.915,-.68],[1.365,.926,0],[1.34,.915,.68]],.012);
+  symmetric([[2.167,.505],[2.221,.501],[2.317,.4],[2.343,.22]],.73,.08,graphite);
+  pad(2.25,.748,0,.09,.024,.81,satin);
+  pad(2.262,.763,0,.059,.018,.076,inset);
+  // Stepped moulding, recessed centre and oil filler.
+  symmetric([[1.36,.235],[1.426,.32],[1.755,.373],[1.907,.34],[1.935,.24],[1.829,.174],[1.862,.111]],.847,.088,graphite,.012);
+  symmetric([[1.37,.185],[1.477,.244],[1.728,.24],[1.861,.119]],.874,.032,satin,.012);
+  symmetric([[1.409,.163],[1.478,.194],[1.703,.192],[1.773,.119]],.887,.016,inset,.004);
+  pad(1.584,.892,0,.348,.006,.009,graphite,.001);
+  stud(1.777,.864,-.295,.059,.018,inset);
+  stud(1.777,.876,-.295,.043,.012,rubber);
+  pad(1.777,.885,-.295,.024,.012,.069,graphite,.003);
+  for(let i=0;i<4;i++) add(new T.TorusGeometry(.021,.0033,7,28),alu,
+    [1.803,.891,(i-1.5)*.032],[-PI/2,0,0],trim);
+  const badge = document.createElement('canvas');
+  badge.width=512; badge.height=256;
+  const ctx=badge.getContext('2d');
+  ctx.fillStyle='#d80720'; ctx.fillRect(94,48,142,158);
+  ctx.fillStyle='#eee'; ctx.font='italic bold 159px Arial,sans-serif'; ctx.fillText('RS',161,184);
+  const print = new T.CanvasTexture(badge);
+  const emblem = add(new T.PlaneGeometry(.09,.045),new T.MeshBasicMaterial({map:print,transparent:true,depthWrite:false}),
+    [1.844,.89,0],null,trim);
+  emblem.rotation.order='YXZ'; emblem.rotation.set(-PI/2,PI/2,0);
+  const lettering=document.createElement('canvas');
+  lettering.width=512; lettering.height=128;
+  const ink=lettering.getContext('2d');
+  ink.fillStyle='#adb0b8'; ink.font='italic bold 82px Arial,sans-serif';
+  ink.textAlign='center'; ink.fillText('V8   TFSI',256,96);
+  const nameplate=add(new T.PlaneGeometry(.159,.04),new T.MeshBasicMaterial({
+    map:new T.CanvasTexture(lettering),transparent:true,depthWrite:false
+  }),[1.655,.899,0],null,trim);
+  nameplate.rotation.copy(emblem.rotation);
+  symmetric([[2.047,.212],[2.106,.318],[2.181,.327],[2.21,.285]],.797,.083,graphite,.01);
+  for(const s of [-1,1]) {
+    const z = v=>s*v;
+    for(let i=0;i<5;i++)
+      pad(1.49+.041*i,.861,z(.29),.016,.012,.094,satin,.003).rotation.y=-s*.29;
+    panel([[2.042,z(.061)],[2.068,z(.191)],[2.142,z(.293)],[2.177,z(.282)],[2.177,z(.014)],[2.115,z(.017)]],.813,.02,satin);
+    hose([[1.79,.791,z(.121)],[1.961,.812,z(.129)],[2.094,.761,z(.144)]],.064);
+    for(let j=0;j<13;j++) {
+      const x=1.88+j*.014;
+      cylX(.067,.067,j===0||j===12?.012:.005,j===0||j===12?alloy:graphite,
+        [x,.807-.29*Math.max(0,x-1.96),z(.126+(x-1.88)*.081)],24,trim).rotation.z=PI/2-(j>5?.29:0);
+    }
+    // Upper wheelhouse, strut tower and wiring looms.
+    pad(1.718,.689,z(.557),.845,.179,.28,inset,.024);
+    panel([[1.29,z(.647)],[1.33,z(.785)],[1.76,z(.777)],[2.064,z(.616)],[2.19,z(.464)],[2.149,z(.392)],[1.95,z(.54)]],.817,.075,graphite);
+    stud(1.518,.803,z(.564),.101,.065,satin);
+    stud(1.518,.844,z(.564),.064,.024,alloy);
+    stud(1.518,.861,z(.564),.043,.015,rubber);
+    for(let i=0;i<3;i++) {
+      const a=2*PI*i/3;
+      stud(1.518+.075*Math.sin(a),.846,z(.564+.075*Math.cos(a)),.011,.017,alloy);
+    }
+    for(let i=0;i<3;i++) hose([[1.356,.845,z(.34+i*.022)],[1.58,.82,z(.398+i*.023)],
+      [1.825,.807,z(.396+i*.024)],[1.978,.796,z(.315+i*.025)],[2.078,.756,z(.225+i*.021)]],.012,i===1?satin:rubber);
+    pad(1.847,.795,z(.528),.242,.097,.177,rubber,.014).rotation.y=-s*.26;
+    const moduleMat=s<0?alloy:satin;
+    pad(1.847,.851,z(.528),.216,.03,.165,moduleMat).rotation.y=-s*.26;
+    for(let i=-4;i<=4;i++) pad(1.85+i*.018,.87,z(.528+i*.0047),.008,.01,.127,moduleMat,.002).rotation.y=-s*.26;
+    for(let j=0;j<4;j++) {
+      const x=1.416+.169*j;
+      stud(x,.828,z(.7-.025*j),.013,.009,rubber);
+      stud(x,.834,z(.7-.025*j),.006,.005,alloy);
+      stud(2.25,.765,z(.118+.081*j),.012,.012,inset);
+    }
+    hose([[1.88,.773,z(.29)],[1.984,.81,z(.334)],[2.039,.78,z(.437)],[2.05,.57,z(.53)]],.025);
+  }
+  hose([[1.335,.821,.485],[1.412,.87,.59],[1.6,.846,.677],[1.775,.864,.62]],.014,cable);
+  pad(1.781,.877,.601,.072,.029,.056,cable);
+  // The oil cap and intake sit over the original exposed engine.
+  pad(1.973,.745,0,.228,.085,.442,inset,.014);
+  for (const side of [-1,1]) {
+    pad(1.646,.738,.74*side,.704,.111,.127,inset,.016);
+    pad(1.89,.709,.486*side,.43,.077,.244,inset,.012);
+    pad(1.425,.825,.556*side,.221,.019,.245,graphite);
+    for (let i=0;i<5;i++) {
+      hose([[1.428,.837,side*(.3+i*.017)],[1.504,.855,side*(.373+i*.016)],
+        [1.656,.815,side*(.407+i*.017)]],.006,i===2?alloy:rubber);
+    }
+    for(let i=0;i<3;i++){
+      const x=1.986+i*.023;
+      hose([[x,.794,side*.386],[x+.025,.778,side*.413],[x+.02,.759,side*.47]],.008,rubber);
+    }
+    for(let i=0;i<6;i++) pad(1.319,.923,side*(.205+.061*i),.015,.009,.049,inset,.002);
+  }
+  for (const side of [-1,1]) {
+    for(let i=0;i<3;i++) {
+      const z=side*(.388+i*.024);
+      hose([[1.63,.807,z],[1.787,.83,z],[1.928,.835,z],[1.981,.817,z*.94],
+        [2.028,.803,z*.73],[2.111,.744,z*.74]],.009,i===0?alloy:rubber);
+    }
+    hose([[1.42,.826,.488*side],[1.525,.871,.444*side],[1.603,.852,.453*side],
+      [1.689,.824,.51*side],[1.752,.805,.532*side]],.017,satin);
+    for(let i=0;i<4;i++) {
+      const x=1.769+.156*(i%2);
+      const z=side*(.528+(x-1.847)*.26+(i<2?-.059:.059));
+      stud(x,.874,z,.009,.008,inset);
+      stud(x,.879,z,.005,.004,alloy);
+    }
+  }
+  // Batch stationary trim by finish to keep phone draw calls low.
+  const batches = new Map();
+  for(const item of [...trim.children]) {
+    if(item===emblem || item===nameplate) continue;
+    const geo=item.geometry;
+    item.updateMatrix();
+    geo.applyMatrix4(item.matrix);
+    const {position,normal}=geo.attributes;
+    if(!batches.has(item.material)) batches.set(item.material,{p:[],n:[],indices:[]});
+    const {p,n,indices}=batches.get(item.material);
+    const base=p.length/3;
+    for(let i=0;i<position.count;i++){
+      p.push(position.getX(i),position.getY(i),position.getZ(i));
+      n.push(normal.getX(i),normal.getY(i),normal.getZ(i));
+    }
+    for(let i=0;i<(geo.index?.count??position.count);i++) indices.push(base+(geo.index?geo.index.getX(i):i));
+    trim.remove(item);
+    geo.dispose();
+  }
+  for(const [mat,{p,n,indices}] of batches) {
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.Float32BufferAttribute(p,3));
+    geometry.setAttribute('normal',new T.Float32BufferAttribute(n,3));
+    geometry.setIndex(indices);
+    add(geometry,mat,[0,0,0],null,trim);
+  }
   // --- 8-speed gearbox, transfer case
   cylX(0.23, 0.16, 0.26, alu, [ex - 0.45, 0.4, 0], 32);
   cylX(0.15, 0.12, 0.55, block, [ex - 0.85, 0.37, 0], 28);
@@ -1130,6 +1309,31 @@ function buildDrivetrain(fx, rx, hz, wr) {
   // fuel tank under the rear seat, 48 V battery in the boot floor
   add(new T.BoxGeometry(0.42, 0.22, 1.1), plastic, [rx + 0.62, 0.36, 0]);
   add(new T.BoxGeometry(0.32, 0.17, 0.42), battGlow, [rx - 0.62, 0.52, 0]);
+
+  // 48 V belt starter-generator, auxiliary battery and DC/DC module.
+  const generatorX = pulleyX-.071;
+  cylX(.079,.079,.1,alloy,[generatorX,.48,-.145],24);
+  for(const off of [-.045,.037]) cylX(.084,.084,.014,dmet,[generatorX+off,.48,-.145],24);
+  cylX(.064,.064,.055,cu,[generatorX-.068,.48,-.145],24);
+  housing(.25,.165,.178,.012,inset,[rx-.59,.508,-.363]);
+  housing(.255,.023,.186,.004,dmet,[rx-.59,.6,-.363]);
+  housing(.278,.096,.176,.012,alloy,[rx-.59,.474,.345]);
+  const fins = [];
+  for(let i=-8;i<=8;i++){
+    const x=rx-.59+i*.015;
+    fins.push(x,.525,.271,x,.525,.418);
+    for(const s of [-1,1]) {
+      const z=s*(.613+i*.012);
+      fins.push(fx+.638,.295,z,fx+.638,.506,z);
+    }
+  }
+  g.add(new T.LineSegments(new T.BufferGeometry().setAttribute('position',
+    new T.Float32BufferAttribute(fins,3)),new T.LineBasicMaterial({color:0x292d35})));
+  pipe([[rx-.59,.61,-.336],[rx-.72,.61,-.219],[rx-.69,.593,-.135]],.009,cable);
+  pipe([[rx-.63,.583,.156],[rx-.68,.575,.276],[rx-.592,.519,.33]],.009,cable);
+  pipe([[rx-.58,.482,.388],[rx-.3,.31,.472],[rx+.18,.273,.487],
+    [-.51,.243,.477],[.57,.243,.461],[1.12,.247,.34],[1.58,.25,.156],
+    [1.889,.284,-.148],[generatorX-.095,.48,-.145]],.008,cable);
 
   // labels
   const L = (text, a, area) => { const el = document.createElement('div'); el.className = 'label'; el.textContent = text; document.body.appendChild(el); labels.push({ el, part: g, a: new T.Vector3(...a), area }); };
@@ -1471,6 +1675,18 @@ function fitPanels(groups) {
     target.add(fragment);
   }
   const {shell,trunk,hood} = groups;
+  const liner = new T.Group();
+  hood.add(liner);
+  const feltMat = dtGroup.userData.lining;
+  liner.add(mesh(chamferedBox(1.02,.024,1.21,.011),feltMat,[1.69,.886,0],[0,0,-.135]));
+  for(const side of [-1,1]) {
+    for(const x of [1.33,1.68,2.05]) {
+      liner.add(mesh(new T.CylinderGeometry(.016,.018,.015,12),blackChrome,[x,.869-(x-1.69)*.136,.555*side]));
+    }
+    liner.add(mesh(chamferedBox(.81,.024,.046,.01),blackChrome,[1.69,.872,.496*side],[0,side*.15,-.135]));
+  }
+  liner.add(mesh(chamferedBox(.032,.033,1.14,.012),blackChrome,[1.256,.933,0]));
+
   for (const o of [...trunk.children]) {
     if (['black','glass_dark','plasticblack'].includes(o.userData.panelMaterial))
       transfer(o,shell,(x,z)=>x>-1.55 && z>.6045);
@@ -1500,7 +1716,7 @@ function fitPanels(groups) {
     group, pivot:new T.Vector3(x,y,0), angle, travel:0, supports:[]
   });
   panelRig = {
-    cargo,
+    cargo, liner,
     hood:panel(groups.hood,1.03,.99,1.08),
     hatch:panel(groups.trunk,-1.33,1.34,-1.04)
   };
@@ -1549,6 +1765,7 @@ function posePanels(active,dt) {
       piston.position.copy(anchor).addScaledVector(dir,(distance+length)/2);
     }
   }
+  panelRig.liner.visible = panelRig.hood.travel > .22;
   panelRig.cargo.visible = panelRig.hatch.travel > 0;
 }
 
@@ -1815,8 +2032,22 @@ const [wheelTurn, wheelSpin, wingLift] = detailInputs;
 const hoodBtn = document.getElementById('hoodBtn');
 const hatchBtn = document.getElementById('hatchBtn');
 const bothBtn = document.getElementById('bothBtn');
+const v8Btn = document.getElementById('v8Btn');
+let engineView = false;
+function focusEngine(active) {
+  engineView = active;
+  document.getElementById('bodyTitle').textContent = active ? '4.0 TFSI · V8 biturbo' : 'Hood & tailgate';
+  v8Btn.setAttribute('aria-pressed',String(active));
+  azimuth = elevation = 0;
+  magnify = 1;
+}
+v8Btn.onclick = () => {
+  focusEngine(!engineView);
+  if (engineView) togglePanels(true,panels.hatch);
+};
 const panels = {hood:false, hatch:false};
 function togglePanels(hood,hatch) {
+  if (!hood && engineView) focusEngine(false);
   panels.hood = hood; panels.hatch = hatch;
   hoodBtn.setAttribute('aria-pressed',String(hood));
   hatchBtn.setAttribute('aria-pressed',String(hatch));
@@ -1899,6 +2130,14 @@ details.onclose = () => {
 };
 function partCamera() {
   const wheel = part === 'wheel', wing = part === 'wing';
+  if (part === 'body' && engineView) {
+    const a = T.MathUtils.clamp(azimuth,-.95,.95), h = .54 + elevation;
+    const half = Math.tan(camera.fov * PI / 360);
+    const d = Math.max(1.045/(half*camera.aspect),1.15/half);
+    cL.set(1.77,.845,0);
+    cP.set(Math.cos(a)*Math.cos(h),Math.sin(h),Math.sin(a)*Math.cos(h)).multiplyScalar(d).add(cL);
+    return;
+  }
   if (part === 'body') cL.set(0,.81,0);
   else if (wheel) cL.copy(wheels.find(w => w.front && w.c.z > 0).c);
   else if (wing) cL.set(-2.23,1.01,0);
@@ -2307,7 +2546,8 @@ function frame(now) {
   drivetrain.forEach(k => { if (parts[k]) parts[k].visible = true; });
   if (useModel) {
     const xr = ex;
-    if (dtGroup) dtGroup.visible = (xr > 0.01 && inspection !== 'cabin') || panelRig.hood.travel > 0;
+    dtGroup.userData.trim.visible = bodyView && panelRig.hood.travel > 0;
+    dtGroup.visible = (xr > 0.01 && inspection !== 'cabin') || panelRig.hood.travel > 0;
     ghostMats.forEach(m => {
       const o = m.userData.op, tr = m.userData.op < 1;
       if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; }

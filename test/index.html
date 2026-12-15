@@ -58,6 +58,9 @@
   .label { position:fixed; z-index:4; font-size:9px; letter-spacing:.22em; text-transform:uppercase; opacity:0; pointer-events:none; white-space:nowrap;
            transform:translate(-50%,-100%); padding-bottom:30px; color:var(--fg); text-shadow:0 1px 8px rgba(0,0,0,.8); }
   .label::after { content:""; position:absolute; left:50%; bottom:0; width:1px; height:calc(100% - 16px); background:linear-gradient(transparent, var(--fg)); }
+  .label.below { transform:translateX(-50%); padding-top:clamp(42px,12vh,106px); }
+  .label.below::before { top:-3px; bottom:auto; }
+  .label.below::after { top:0; bottom:auto; background:linear-gradient(var(--fg),transparent); }
   .label::before { content:""; position:absolute; left:50%; bottom:-3px; width:6px; height:6px; margin-left:-3px; border-radius:50%; background:var(--red); box-shadow:0 0 10px var(--red); }
 
   #specs { position:relative; z-index:6; background:linear-gradient(180deg, rgba(5,6,10,0) 0, var(--bg) 160px); padding:180px 24px 60px; }
@@ -1031,12 +1034,18 @@ function buildDrivetrain(fx, rx, hz, wr) {
     cylX(0.049, 0.049, 0.025, alu, [ex + 0.21, 0.659, side * 0.37], 14);
   });
   // Compressor lips face forward. Hot housings and their oil feeds stay behind them.
+  const hotShell = M2({color:0x854338,metalness:.78,roughness:.36,envMapIntensity:.55});
   const compressorLip = new T.TorusGeometry(0.051, 0.012, 8, 18);
   const compressorVane = new T.BoxGeometry(0.011, 0.041, 0.008);
   [1, -1].forEach(side => {
     const unit = new T.Group();
     unit.position.set(ex + side * 0.065, 0.748, side * 0.116);
     unit.rotation.y = PI / 2; g.add(unit);
+    // Heat shields and retaining bands above the two exhaust housings.
+    for (const [x,r,h,mat] of [[1.578,.077,.184,hotShell],[1.496,.081,.012,alu],
+      [1.648,.081,.013,alu],[1.698,.072,.082,block],[1.742,.064,.012,dmet]]) {
+      cylX(r,r,h,mat,[x,.787,side*.091],24);
+    }
     add(new T.TorusGeometry(0.052, 0.026, 8, 18), heat, [0, 0, -0.053], null, unit);
     add(new T.CylinderGeometry(0.058, 0.046, 0.059, 18), alu, [0, 0, -0.016], [PI / 2, 0, 0], unit);
     add(compressorLip, alu, [0, 0, 0.021], null, unit);
@@ -1064,31 +1073,67 @@ function buildDrivetrain(fx, rx, hz, wr) {
     [0.576, 0.13], [0.535, -0.15], [0.46, -0.2],
   ].map(([y, z]) => new T.Vector3(pulleyX, y, z)), true);
   add(new T.TubeGeometry(belt, 30, 0.009, 6, true), rub, [0, 0, 0]);
-  const coolerX = fx + 0.66;
-  housing(0.063, 0.347, 1.15, 0.012, dmet, [coolerX, 0.466, 0]);
-  housing(0.02, 0.29, 1.047, 0.005, cool, [coolerX + 0.036, 0.466, 0]);
-  const coolingFins = [];
-  for (let i = 0; i < 24; i++) {
-    const y = 0.326 + i * 0.012;
-    coolingFins.push(coolerX + 0.048, y, -0.512, coolerX + 0.048, y, 0.512);
+  // A mipmapped core keeps the fin pattern visible at oblique angles.
+  const coolerX = fx + .66;
+  const coreTile = document.createElement('canvas');
+  coreTile.width=128; coreTile.height=64;
+  const grid=coreTile.getContext('2d');
+  grid.fillStyle='#101318'; grid.fillRect(0,0,128,64);
+  for(let x=0;x<128;x+=8) {
+    grid.fillStyle='#43474e'; grid.fillRect(x,0,3,64);
+    grid.fillStyle='#747983'; grid.fillRect(x,0,1,64);
   }
-  const louverGeometry = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(coolingFins, 3));
-  g.add(new T.LineSegments(louverGeometry, new T.LineBasicMaterial({ color: 0x666d77 })));
-  [-1, 1].forEach(side => {
-    housing(0.066, 0.23, 0.235, 0.012, alu, [fx + 0.603, 0.40, side * 0.613]);
-    pipe([[fx + 0.6, 0.37, side * 0.58], [fx + 0.48, 0.39, side * 0.51],
-      [ex + 0.30, 0.62, side * 0.35]], 0.028, rub);
-  });
+  for(let y=0;y<64;y+=16) {
+    grid.fillStyle='#020406'; grid.fillRect(0,y,128,4);
+    grid.fillStyle='#92979d'; grid.fillRect(0,y+1,128,1);
+  }
+  const frameMetal=M2({color:0x363a40,roughness:.49,metalness:.83,envMapIntensity:.38});
+  const mounting=M2({color:0x080a0c,metalness:.52,roughness:.58,envMapIntensity:.15});
+  function coreMaterial(u,v) {
+    const map=new T.CanvasTexture(coreTile);
+    map.encoding=T.sRGBEncoding;
+    map.wrapS=map.wrapT=T.RepeatWrapping;
+    map.repeat.set(u,v);
+    map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+    return new T.MeshBasicMaterial({map,toneMapped:false});
+  }
+  const sideCore=coreMaterial(1.5,3);
+  function radiator(x,y,z,w,h,angle,material) {
+    const frame=new T.Group();
+    frame.position.set(x,y,z);
+    frame.rotation.y=angle;
+    g.add(frame);
+    housing(.052,h,w,.005,mounting,[0,0,0],frame);
+    add(new T.PlaneGeometry(w-.032,h-.027),material,[.027,0,0],[0,PI/2,0],frame);
+    for(const side of [-1,1]) {
+      housing(.068,.016,w,.003,frameMetal,[0,side*(h-.016)/2,0],frame);
+      housing(.067,h,.022,.004,frameMetal,[0,0,side*(w-.022)/2],frame);
+    }
+    return frame;
+  }
+  const mainCore=radiator(coolerX,.466,0,1.01,.347,0,coreMaterial(7,5));
+  for(const side of [-1,1]) {
+    housing(.065,.32,.039,.008,mounting,[0,0,side*.523],mainCore);
+    housing(.013,.31,.01,.002,mounting,[.032,0,side*.225],mainCore);
+    radiator(fx+.562,.414,side*.638,.227,.254,-side*.53,sideCore);
+    pipe([[fx+.547,.366,side*.59],[fx+.478,.377,side*.51],
+      [ex+.30,.62,side*.35]],.032,rub);
+    pipe([[fx+.524,.483,side*.635],[fx+.432,.55,side*.582],
+      [ex+.277,.61,side*.41]],.022,rub);
+    cylX(.037,.037,.018,frameMetal,[fx+.49,.372,side*.527],14);
+  }
+  const bay = new T.Group(), intake = new T.Group(), insert = new T.Group();
   const tankMat = M2({ color: 0xa1a497, roughness: 0.75 });
-  housing(0.17, 0.115, 0.16, 0.022, tankMat, [ex - 0.28, 0.763, 0.55]);
-  add(new T.CylinderGeometry(0.033, 0.037, 0.022, 12), cool, [ex - 0.28, 0.833, 0.55]);
+  housing(0.17, 0.115, 0.16, 0.022, tankMat, [ex - 0.28, 0.763, 0.55],bay);
+  add(new T.CylinderGeometry(0.033, 0.037, 0.022, 12), cool, [ex - 0.28, 0.833, 0.55],null,bay);
   add(new T.CylinderGeometry(0.038, 0.042, 0.026, 12), blk, [ex + 0.143, 0.813, -0.294]);
   pipe([[ex - 0.28, 0.743, 0.52], [ex - 0.15, 0.74, 0.445], [ex + 0.2, 0.61, 0.50],
-    [coolerX - 0.05, 0.596, 0.452]], 0.018, rub);
-  // Keep the trim separate so the hot side remains visible in X-ray.
-  const trim = new T.Group();
-  g.add(trim);
-  g.userData.trim = trim;
+    [coolerX - 0.05, 0.596, 0.452]], 0.018, rub,bay);
+  // Keep body-mounted trim out of the exploded drivetrain. The centre
+  // insert comes off for turbo inspection, leaving the intake installed.
+  g.add(bay,intake,insert);
+  Object.assign(g.userData,{trim:bay,intake,insert});
+  let trim = bay;
   const graphite = M2({color:0x141519,roughness:.74,envMapIntensity:.16});
   const inset = M2({color:0x090a0c,roughness:.87,envMapIntensity:.09});
   const rubber = M2({color:0x060709,roughness:.63,envMapIntensity:.18});
@@ -1140,14 +1185,23 @@ function buildDrivetrain(fx, rx, hz, wr) {
   symmetric([[2.167,.505],[2.221,.501],[2.317,.4],[2.343,.22]],.73,.08,graphite);
   pad(2.25,.748,0,.09,.024,.81,satin);
   pad(2.262,.763,0,.059,.018,.076,inset);
+  trim = intake;
   // Stepped moulding, recessed centre and oil filler.
-  symmetric([[1.36,.235],[1.426,.32],[1.755,.373],[1.907,.34],[1.935,.24],[1.829,.174],[1.862,.111]],.847,.088,graphite,.012);
-  symmetric([[1.37,.185],[1.477,.244],[1.728,.24],[1.861,.119]],.874,.032,satin,.012);
+  for (const side of [-1,1]) {
+    panel([[1.36,.235],[1.426,.32],[1.755,.373],[1.907,.34],[1.935,.24],
+      [1.829,.174],[1.862,.111],[1.782,.094],[1.715,.185],[1.43,.185],[1.36,.15]]
+      .map(([x,z])=>[x,z*side]),.847,.088,graphite,.012);
+  }
+  pad(1.821,.85,0,.087,.045,.209,graphite,.009);
+  trim = insert;
+  symmetric([[1.37,.185],[1.477,.244],[1.728,.24],[1.777,.119]],.874,.032,satin,.012);
   symmetric([[1.409,.163],[1.478,.194],[1.703,.192],[1.773,.119]],.887,.016,inset,.004);
   pad(1.584,.892,0,.348,.006,.009,graphite,.001);
+  trim = intake;
   stud(1.777,.864,-.295,.059,.018,inset);
   stud(1.777,.876,-.295,.043,.012,rubber);
   pad(1.777,.885,-.295,.024,.012,.069,graphite,.003);
+  pad(1.813,.879,0,.082,.018,.161,satin,.003);
   for(let i=0;i<4;i++) add(new T.TorusGeometry(.021,.0033,7,28),alu,
     [1.803,.891,(i-1.5)*.032],[-PI/2,0,0],trim);
   const badge = document.createElement('canvas');
@@ -1159,6 +1213,7 @@ function buildDrivetrain(fx, rx, hz, wr) {
   const emblem = add(new T.PlaneGeometry(.09,.045),new T.MeshBasicMaterial({map:print,transparent:true,depthWrite:false}),
     [1.844,.89,0],null,trim);
   emblem.rotation.order='YXZ'; emblem.rotation.set(-PI/2,PI/2,0);
+  trim = insert;
   const lettering=document.createElement('canvas');
   lettering.width=512; lettering.height=128;
   const ink=lettering.getContext('2d');
@@ -1168,8 +1223,10 @@ function buildDrivetrain(fx, rx, hz, wr) {
     map:new T.CanvasTexture(lettering),transparent:true,depthWrite:false
   }),[1.655,.899,0],null,trim);
   nameplate.rotation.copy(emblem.rotation);
+  trim = intake;
   symmetric([[2.047,.212],[2.106,.318],[2.181,.327],[2.21,.285]],.797,.083,graphite,.01);
   for(const s of [-1,1]) {
+    trim = intake;
     const z = v=>s*v;
     for(let i=0;i<5;i++)
       pad(1.49+.041*i,.861,z(.29),.016,.012,.094,satin,.003).rotation.y=-s*.29;
@@ -1180,6 +1237,7 @@ function buildDrivetrain(fx, rx, hz, wr) {
       cylX(.067,.067,j===0||j===12?.012:.005,j===0||j===12?alloy:graphite,
         [x,.807-.29*Math.max(0,x-1.96),z(.126+(x-1.88)*.081)],24,trim).rotation.z=PI/2-(j>5?.29:0);
     }
+    trim = bay;
     // Upper wheelhouse, strut tower and wiring looms.
     pad(1.718,.689,z(.557),.845,.179,.28,inset,.024);
     panel([[1.29,z(.647)],[1.33,z(.785)],[1.76,z(.777)],[2.064,z(.616)],[2.19,z(.464)],[2.149,z(.392)],[1.95,z(.54)]],.817,.075,graphite);
@@ -1207,7 +1265,7 @@ function buildDrivetrain(fx, rx, hz, wr) {
   hose([[1.335,.821,.485],[1.412,.87,.59],[1.6,.846,.677],[1.775,.864,.62]],.014,cable);
   pad(1.781,.877,.601,.072,.029,.056,cable);
   // The oil cap and intake sit over the original exposed engine.
-  pad(1.973,.745,0,.228,.085,.442,inset,.014);
+  housing(.228,.085,.442,.014,inset,[1.973,.745,0],intake);
   for (const side of [-1,1]) {
     pad(1.646,.738,.74*side,.704,.111,.127,inset,.016);
     pad(1.89,.709,.486*side,.43,.077,.244,inset,.012);
@@ -1238,31 +1296,37 @@ function buildDrivetrain(fx, rx, hz, wr) {
     }
   }
   // Batch stationary trim by finish to keep phone draw calls low.
-  const batches = new Map();
-  for(const item of [...trim.children]) {
-    if(item===emblem || item===nameplate) continue;
-    const geo=item.geometry;
-    item.updateMatrix();
-    geo.applyMatrix4(item.matrix);
-    const {position,normal}=geo.attributes;
-    if(!batches.has(item.material)) batches.set(item.material,{p:[],n:[],indices:[]});
-    const {p,n,indices}=batches.get(item.material);
-    const base=p.length/3;
-    for(let i=0;i<position.count;i++){
-      p.push(position.getX(i),position.getY(i),position.getZ(i));
-      n.push(normal.getX(i),normal.getY(i),normal.getZ(i));
+  for (const trim of [bay,intake,insert]) {
+    const batches = new Map();
+    for(const item of [...trim.children]) {
+      if(item===emblem || item===nameplate) continue;
+      const geo=item.geometry;
+      item.updateMatrix();
+      geo.applyMatrix4(item.matrix);
+      const {position,normal,uv}=geo.attributes;
+      if(!batches.has(item.material)) batches.set(item.material,{p:[],n:[],coords:[],indices:[]});
+      const {p,n,coords,indices}=batches.get(item.material);
+      const base=p.length/3;
+      for(let i=0;i<position.count;i++){
+        p.push(position.getX(i),position.getY(i),position.getZ(i));
+        n.push(normal.getX(i),normal.getY(i),normal.getZ(i));
+        if(item.material.bumpMap) coords.push(uv.getX(i),uv.getY(i));
+      }
+      for(let i=0;i<(geo.index?.count??position.count);i++) indices.push(base+(geo.index?geo.index.getX(i):i));
+      trim.remove(item);
+      geo.dispose();
     }
-    for(let i=0;i<(geo.index?.count??position.count);i++) indices.push(base+(geo.index?geo.index.getX(i):i));
-    trim.remove(item);
-    geo.dispose();
+    for(const [mat,{p,n,coords,indices}] of batches) {
+      const geometry=new T.BufferGeometry();
+      geometry.setAttribute('position',new T.Float32BufferAttribute(p,3));
+      geometry.setAttribute('normal',new T.Float32BufferAttribute(n,3));
+      if(coords.length) geometry.setAttribute('uv',new T.Float32BufferAttribute(coords,2));
+      geometry.setIndex(indices);
+      add(geometry,mat,[0,0,0],null,trim);
+    }
   }
-  for(const [mat,{p,n,indices}] of batches) {
-    const geometry=new T.BufferGeometry();
-    geometry.setAttribute('position',new T.Float32BufferAttribute(p,3));
-    geometry.setAttribute('normal',new T.Float32BufferAttribute(n,3));
-    geometry.setIndex(indices);
-    add(geometry,mat,[0,0,0],null,trim);
-  }
+  // Only the power unit and cooling pack stay in the Engine close-up.
+  const engineEnd = g.children.length;
   // --- 8-speed gearbox, transfer case
   cylX(0.23, 0.16, 0.26, alu, [ex - 0.45, 0.4, 0], 32);
   cylX(0.15, 0.12, 0.55, block, [ex - 0.85, 0.37, 0], 28);
@@ -1310,11 +1374,16 @@ function buildDrivetrain(fx, rx, hz, wr) {
   add(new T.BoxGeometry(0.42, 0.22, 1.1), plastic, [rx + 0.62, 0.36, 0]);
   add(new T.BoxGeometry(0.32, 0.17, 0.42), battGlow, [rx - 0.62, 0.52, 0]);
 
+  const runningGear = new T.Group();
+  runningGear.add(...g.children.slice(engineEnd));
+  g.userData.runningGear = runningGear;
+  g.add(runningGear);
   // 48 V belt starter-generator, auxiliary battery and DC/DC module.
   const generatorX = pulleyX-.071;
   cylX(.079,.079,.1,alloy,[generatorX,.48,-.145],24);
   for(const off of [-.045,.037]) cylX(.084,.084,.014,dmet,[generatorX+off,.48,-.145],24);
   cylX(.064,.064,.055,cu,[generatorX-.068,.48,-.145],24);
+  const batteryStart = g.children.length;
   housing(.25,.165,.178,.012,inset,[rx-.59,.508,-.363]);
   housing(.255,.023,.186,.004,dmet,[rx-.59,.6,-.363]);
   housing(.278,.096,.176,.012,alloy,[rx-.59,.474,.345]);
@@ -1322,10 +1391,6 @@ function buildDrivetrain(fx, rx, hz, wr) {
   for(let i=-8;i<=8;i++){
     const x=rx-.59+i*.015;
     fins.push(x,.525,.271,x,.525,.418);
-    for(const s of [-1,1]) {
-      const z=s*(.613+i*.012);
-      fins.push(fx+.638,.295,z,fx+.638,.506,z);
-    }
   }
   g.add(new T.LineSegments(new T.BufferGeometry().setAttribute('position',
     new T.Float32BufferAttribute(fins,3)),new T.LineBasicMaterial({color:0x292d35})));
@@ -1335,11 +1400,13 @@ function buildDrivetrain(fx, rx, hz, wr) {
     [-.51,.243,.477],[.57,.243,.461],[1.12,.247,.34],[1.58,.25,.156],
     [1.889,.284,-.148],[generatorX-.095,.48,-.145]],.008,cable);
 
+  runningGear.add(...g.children.slice(batteryStart));
+
   // labels
-  const L = (text, a, area) => { const el = document.createElement('div'); el.className = 'label'; el.textContent = text; document.body.appendChild(el); labels.push({ el, part: g, a: new T.Vector3(...a), area }); };
-  L('V8 4.0 TFSI · 630 hp', [ex + 0.12, 0.83, 0.28], 'engine');
-  L('Twin turbos in the V', [ex - 0.05, 0.8, -0.1], 'engine');
-  L('Radiator', [coolerX, 0.63, 0.36], 'engine');
+  const L = (text, a, area, {closeOnly=false,below=false}={}) => { const el = document.createElement('div'); el.className = 'label'; el.textContent = text; document.body.appendChild(el); labels.push({ el, part: g, a: new T.Vector3(...a), area, closeOnly, below }); };
+  L('V8 4.0 TFSI · 630 hp', [1.813, .895, 0], 'engine');
+  L('Twin turbos in the V', [1.57, .867, -.085], 'engine', {closeOnly:true});
+  L('Radiator', [coolerX + .03, .52, .24], 'engine', {below:true});
   L('8-speed tiptronic', [ex - 0.85, 0.52, 0]);
   L('quattro · sport differential', [rx, wr + 0.17, 0]);
   L('RS air suspension', [fx, wr + 0.42, hz - 0.2]);
@@ -2013,11 +2080,11 @@ const inspectionOptions = document.getElementById('inspection-options');
 const inside = document.getElementById('inside');
 const inspectionButtons = [...inspectionOptions.querySelectorAll('[data-inspect]')];
 const inspectionShots = {
-  engine: { position: new T.Vector3(3.35, 1.94, 1.66), target: new T.Vector3(1.69, 0.65, 0), blend: 0 },
+  engine: { position: new T.Vector3(3.29, 2.64, 1.15), target: new T.Vector3(1.78, 0.53, 0), blend: 0 },
   cabin: { position: new T.Vector3(-.13, 1.115, -.34), target: new T.Vector3(.64, .895, -.15), blend: 0 },
 };
 let inspection = null;
-let cabinObstructions = [];
+let hiddenExterior = [];
 inspectionButtons.forEach(button => {
   button.addEventListener('click', () => {
     inspection = inspection === button.dataset.inspect ? null : button.dataset.inspect;
@@ -2251,6 +2318,8 @@ function drawPanorama() {
   const interior = parts.m_interior;
   // Keep the existing studio visible through the windows.
   const offset = interior.position.clone();
+  const wasVisible = interior.visible;
+  interior.visible = true;
   interior.position.set(0,0,0);
   scene.add(interior);
   car.visible = false;
@@ -2261,6 +2330,7 @@ function drawPanorama() {
     cabinRoof.position.y = roofHeight;
     car.visible = true;
     interior.position.copy(offset);
+    interior.visible = wasVisible;
     car.add(interior);
   }
 }
@@ -2493,12 +2563,16 @@ function frame(now) {
   inspectionOptions.hidden = !canInspect;
   if (!canInspect) inspection = null;
   inside.toggleAttribute('data-inspection', Boolean(inspection));
-  if (inspection === 'cabin' && cabinObstructions.length === 0) {
-    cabinObstructions = Object.values(parts).filter(part => part !== parts.m_interior && part.visible);
-    cabinObstructions.forEach(part => { part.visible = false; });
-  } else if (inspection !== 'cabin' && cabinObstructions.length) {
-    cabinObstructions.forEach(part => { part.visible = true; });
-    cabinObstructions = [];
+  if (inspection) {
+    if (!hiddenExterior.length) {
+      hiddenExterior = Object.values(parts).filter(o => o !== parts.m_interior && o.visible);
+      hiddenExterior.forEach(o => { o.visible = false; });
+    }
+    parts.m_interior.visible = inspection === 'cabin';
+  } else if (hiddenExterior.length) {
+    hiddenExterior.forEach(o => { o.visible = true; });
+    parts.m_interior.visible = true;
+    hiddenExterior = [];
   }
   inspectionButtons.forEach(button => {
     const pressed = String(button.dataset.inspect === inspection);
@@ -2547,6 +2621,8 @@ function frame(now) {
   if (useModel) {
     const xr = ex;
     dtGroup.userData.trim.visible = bodyView && panelRig.hood.travel > 0;
+    dtGroup.userData.runningGear.visible = inspection !== 'engine';
+    dtGroup.userData.insert.visible = inspection !== 'engine';
     dtGroup.visible = (xr > 0.01 && inspection !== 'cabin') || panelRig.hood.travel > 0;
     ghostMats.forEach(m => {
       const o = m.userData.op, tr = m.userData.op < 1;
@@ -2591,7 +2667,7 @@ function frame(now) {
   updateVapor(sinceStart, ex);
   redRim.intensity = 1.15 * w * (1 - ex);
   reflectionAmount.value = (1 - ss(0, 0.3, ex)) * reveal;
-  contact.material.opacity = (inspection === 'cabin' ? 0 : 1 - 0.62 * ex);
+  contact.material.opacity = (inspection ? 0 : 1 - 0.62 * ex);
   ringMat.opacity = fin * 0.24;
   ring2Mat.opacity = fin * 0.10;
   scene.fog.near = 12 - tun * 6; scene.fog.far = 38 - tun * 16;
@@ -2626,7 +2702,9 @@ function frame(now) {
   // Fit the steering wheel and centre stack together on portrait displays.
   const cabinZoom = Math.min(.64, camera.aspect * Math.tan(camera.fov * PI / 360) / .69);
   if (viewing) partCamera();
-  const zoom = viewing ? magnify : T.MathUtils.lerp(1, cabinZoom, inspectionShots.cabin.blend);
+  const engineZoom = Math.min(1, camera.aspect * Math.tan(camera.fov * PI / 360) / .373);
+  const zoom = viewing ? magnify : 1 + (cabinZoom-1)*inspectionShots.cabin.blend +
+    (engineZoom-1)*inspectionShots.engine.blend;
   if (camera.zoom !== zoom) { camera.zoom = zoom; camera.updateProjectionMatrix(); }
   camera.position.copy(cP); camera.lookAt(cL);
 
@@ -2647,6 +2725,8 @@ function frame(now) {
   const nk = ss(0.56, 0.64, p);
   nums.forEach(n => { const val = (n.to * nk).toFixed(n.dec); n.el.innerHTML = (n.dec ? val : Math.round(n.to * nk).toLocaleString('en-US')) + n.sup; });
   car.updateMatrixWorld();
+  camera.updateMatrixWorld();
+  car.updateWorldMatrix(true,false);
   // project labels, then nudge overlapping ones upward so text never collides
   const labelOpacity = ss(0.6, 1, ex).toFixed(2);
   const panel = labelOpacity !== '0.00' ? inside.getBoundingClientRect() : null;
@@ -2655,10 +2735,10 @@ function frame(now) {
   else labels.map(l => {
     v.copy(l.a).add(l.part.position).sub(l.part.userData.base); v.applyMatrix4(car.matrixWorld).project(camera);
     return { l, x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight,
-      vis: v.z > -1 && v.z < 1 && Math.abs(v.x) < 0.92 && Math.abs(v.y) < 0.92 && (!inspection || l.area === inspection) };
+      vis: (!l.closeOnly || inspection === l.area) && v.z > -1 && v.z < 1 && Math.abs(v.x) < 0.92 && Math.abs(v.y) < 0.92 && (!inspection || l.area === inspection) };
   }).sort((a, b) => b.y - a.y).forEach(q => {
     if (!q.vis) { q.l.el.style.opacity = '0'; return; }
-    const w = q.l.el.offsetWidth || 160; let y = q.y, guard = 0;
+    const w = q.l.el.offsetWidth || 160; let y = q.y - (inspection === 'engine' ? Math.min(innerHeight*.1,70) : 0), guard = 0;
     while (guard++ < 30 && placed.some(r => Math.abs(r.y - y) < 18 && Math.abs(r.x - q.x) < (w + r.w) / 2 + 8)) y -= 18;
     const left = q.x - w / 2, right = q.x + w / 2;
     if (left < 10 || right > innerWidth - 10 || y < 110 ||
@@ -2670,10 +2750,11 @@ function frame(now) {
     q.l.el.style.opacity = labelOpacity;
     q.l.el.style.left = q.x.toFixed(1) + 'px';
     q.l.el.style.top = q.y.toFixed(1) + 'px';
-    q.l.el.style.paddingBottom = (30 + (q.y - y)) + 'px';
+    const below = q.l.below && inspection === 'engine' && innerHeight-q.y > 150;
+    q.l.el.classList.toggle('below', Boolean(below));
+    q.l.el.style.paddingBottom = (below ? 0 : 30 + (q.y - y)) + 'px';
   });
 
-  camera.updateMatrixWorld();
   const mirrorMoved = !lastMirrorView.equals(camera.matrixWorld) ||
     lastMirrorAngle !== car.rotation.y || lastMirrorAspect !== camera.aspect;
   if (reflectionAmount.value > 0 && (mirrorMoved || ig < 3)) {

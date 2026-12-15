@@ -94,3 +94,27 @@ body.inSpecs .sec,body.inSpecs .label{visibility:hidden}
 }
 #sndBtn[aria-pressed=true]::after{color:var(--red)}
 #intro{background:#05060a;--red:#d0162f;--mute:#8b93a3}
+
+/* Test demo only. The same mixer is accessible before and after ignition. */
+#mixBtn,#mixer button{border:none;background:none;color:#fff;min-height:44px;min-width:44px;cursor:pointer}
+#mixBtn{display:grid;place-items:center}
+body.waiting #mixBtn{position:fixed;z-index:22;right:var(--gutter);bottom:max(14px,env(safe-area-inset-bottom));color:#bbc0c9}
+.meta #mixBtn{margin-inline:-14px}
+html:has(#mixer[open]){overflow:hidden}
+#mixer{margin:auto;width:min(370px,92vw);max-height:92dvh;overscroll-behavior:contain;border:1px solid #ffffff2b;background:linear-gradient(140deg,#191b21,#090a0d);color:white;box-shadow:0 24px 80px #0009}
+#mixer::backdrop{background:#0009;backdrop-filter:blur(6px)}
+#mixer form{padding:16px 24px 10px}
+.mixHead,.mixActions{display:flex;justify-content:space-between;align-items:center}
+#mixTitle{font-size:26px;font-weight:400;margin:0;letter-spacing:-.04em}
+.mixHead button{margin-right:-12px;font-size:26px;font-weight:250}
+#levels label{display:grid;grid-template-columns:1fr auto;align-items:center;font-size:14px;font-weight:440;padding-top:13px}
+#levels label:first-child{border-bottom:1px solid var(--line);margin-bottom:7px}
+#levels span+span{font-size:12px;font-variant-numeric:tabular-nums;color:#c6cad1}
+#levels input{grid-column:1/-1;width:100%;height:44px;cursor:pointer;appearance:none;background:linear-gradient(90deg,var(--red) var(--level),#41434a var(--level)) center/100% 3px no-repeat;touch-action:pan-y}
+#levels input::-webkit-slider-thumb{appearance:none;width:16px;height:16px;border-radius:50%;background:white}
+#levels input::-moz-range-thumb{width:16px;height:16px;border:none;border-radius:50%;background:white}
+.mixActions{border-top:1px solid var(--line);padding-top:5px}
+.mixActions button{font-size:11px;text-transform:uppercase;letter-spacing:.14em}
+#mixReset{margin-left:auto;color:#c2c5cc}
+#mixer button:hover,#mixBtn:hover{color:#ff5165}
+@media(max-width:370px){.meta{gap:17px}.meta #mixBtn{margin-inline:-10px}#sndBtn,#menuBtn{font-size:9px;letter-spacing:.08em}}

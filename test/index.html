@@ -116,7 +116,7 @@
   #intro.hide { opacity:0; pointer-events:none; }
   #err { display:none; position:fixed; inset:0; z-index:30; background:var(--bg); padding:40px; text-align:center; align-items:center; justify-content:center; color:var(--mute); }
 </style>
-<link rel="stylesheet" href="test/studio.css?v=ignition1">
+<link rel="stylesheet" href="test/studio.css?v=mix1">
 </head>
 <body class="opening waiting">
 <canvas id="gl"></canvas>
@@ -126,6 +126,19 @@
 <div id="err" role="alert"><div>Could not load the 3D scene.<br>
   <button type="button" class="btn" onclick="location.reload()">Retry</button></div></div>
 
+<button type="button" id="mixBtn" aria-label="Sound mixer" aria-haspopup="dialog" aria-controls="mixer" title="Sound mixer">
+  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+    <path d="M2 5h4m5 0h11M2 12h11m5 0h4M2 19h6m5 0h9"/>
+    <circle cx="8.5" cy="5" r="2.5"/><circle cx="15.5" cy="12" r="2.5"/><circle cx="10.5" cy="19" r="2.5"/>
+  </svg>
+</button>
+<dialog id="mixer" aria-labelledby="mixTitle">
+  <form method="dialog">
+    <div class="mixHead"><h2 id="mixTitle">Sound mixer</h2><button aria-label="Close mixer" autofocus>×</button></div>
+    <div id="levels"></div>
+    <div class="mixActions"><button type="button" id="mixMute" hidden>Mute</button><button type="button" id="mixReset">Reset</button></div>
+  </form>
+</dialog>
 <header>
   <div class="brand" aria-label="RS 7">RS 7</div>
   <div class="meta">
@@ -281,7 +294,7 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="model-loader.js?v=1"></script>
 <script src="decoder.js"></script>
-<script src="engine-audio.js?v=recording-1"></script>
+<script src="test/engine-audio.js?v=mix1"></script>
 <script src="studio-light.js"></script>
 <script>
 (function () {
@@ -1852,8 +1865,53 @@ let ready = 0;
 // ---------- Engine sound and ignition ----------
 let ignitionAt = null, muted = true, previousSpeed = 0;
 const sndBtn = document.getElementById('sndBtn');
+const mixer = document.getElementById('mixer');
+const mixBtn = document.getElementById('mixBtn');
+const mixMute = document.getElementById('mixMute');
+const mixKey = 'rs7.test.mix.v1';
+const channels = [['master','Master',72], ['ignition','Ignition',100], ['idle','Idle',100], ['drive','Acceleration',100]];
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(mixKey)) || {}; } catch {}
+const sliders = channels.map(([name, label, initial]) => {
+  const row = document.createElement('label');
+  row.innerHTML = '<span>' + label + '</span><span aria-hidden="true"></span><input type="range" min="0" max="100">';
+  document.getElementById('levels').appendChild(row);
+  const input = row.querySelector('input');
+  input.name = name;
+  input.value = Number.isFinite(saved[name]) ? saved[name] : initial;
+  function sync() {
+    const level = input.valueAsNumber;
+    input.setAttribute('aria-valuetext', level + '%');
+    input.style.setProperty('--level', level + '%');
+    input.previousElementSibling.textContent = level + '%';
+    engineAudio.setLevel(name, level);
+  }
+  sync();
+  input.oninput = sync;
+  input.onchange = saveMix;
+  return {input, initial, sync};
+});
+function saveMix() {
+  const values = Object.fromEntries(sliders.map(({input}) => [input.name,input.valueAsNumber]));
+  try { localStorage.setItem(mixKey, JSON.stringify(values)); } catch {}
+}
+document.getElementById('mixReset').onclick = () => {
+  sliders.forEach(({input,initial,sync}) => { input.value = initial; sync(); });
+  saveMix();
+};
+mixBtn.onclick = () => {
+  down = false;
+  mixMute.hidden = !ready;
+  mixer.showModal();
+};
+mixMute.onclick = () => setMuted(!muted);
+mixer.onclick = e => { if (e.target === mixer) mixer.close(); };
+for (const event of ['pointermove','pointerdown','touchstart','touchmove']) {
+  mixer.addEventListener(event, e => e.stopPropagation());
+}
 function setMuted(value) {
   muted = value;
+  mixMute.textContent = muted ? "Unmute" : "Mute";
   sndBtn.textContent = muted ? 'Sound off' : 'Sound on';
   sndBtn.setAttribute('aria-pressed', String(!muted));
   engineAudio.setMuted(muted || document.hidden);
@@ -1884,6 +1942,7 @@ addEventListener('scroll', skipOpening, { passive: true });
 
 const go = withSound => {
   if (ready || !introEl.classList.contains('ready')) return;
+  sndBtn.after(mixBtn);
   document.body.classList.remove('waiting');
   introEl.classList.add('hide');
   introEl.inert = true;

@@ -116,7 +116,7 @@
   #intro.hide { opacity:0; pointer-events:none; }
   #err { display:none; position:fixed; inset:0; z-index:30; background:var(--bg); padding:40px; text-align:center; align-items:center; justify-content:center; color:var(--mute); }
 </style>
-<link rel="stylesheet" href="test/studio.css?v=mix1">
+<link rel="stylesheet" href="test/studio.css?v=parts1">
 </head>
 <body class="opening waiting">
 <canvas id="gl"></canvas>
@@ -148,14 +148,46 @@
 </header>
 <div class="signature">Fan project.</div>
 <button class="counter" type="button" aria-label="Choose chapter"><b id="pct">01</b> / 06</button>
+<dialog id="details" aria-label="Explore parts">
+  <div class="detailTop">
+    <div class="eyebrow">RS 7 · Component view</div>
+    <button type="button" id="leaveParts" autofocus>Back <span aria-hidden="true">×</span></button>
+  </div>
+  <div class="partTabs">
+    <button data-part-view="lamp" aria-pressed="true">Headlight</button>
+    <button data-part-view="wheel" aria-pressed="false">Wheel</button>
+    <button data-part-view="wing" aria-pressed="false">Spoiler</button>
+  </div>
+  <div id="partDrag" aria-hidden="true"></div>
+  <div class="partControls">
+    <div data-panel="lamp">
+      <p>Matrix LED</p>
+      <div class="lightModes">
+        <button data-mode="off">Off</button><button data-mode="running">DRL</button>
+        <button data-mode="beam" aria-pressed="true">Beam</button><button data-mode="signal">Signal</button>
+      </div>
+    </div>
+    <div data-panel="wheel" hidden>
+      <label>Steering <input type="range" id="wheelTurn" min="-25" max="25" value="0"><output for="wheelTurn"></output></label>
+      <label>Rotation <input type="range" id="wheelSpin" min="0" max="360" value="0"><output for="wheelSpin"></output></label>
+    </div>
+    <div data-panel="wing" hidden>
+      <p>Active rear spoiler</p>
+      <label>Extension <input type="range" id="wingLift" min="0" max="100" value="100"><output for="wingLift"></output></label>
+    </div>
+    <div class="partTools"><button id="partOut" aria-label="Zoom out">−</button><span>Drag to look around</span><button id="partIn" aria-label="Zoom in">+</button><button id="partReset">Reset</button></div>
+  </div>
+</dialog>
 <dialog id="chapters" aria-label="Explore the RS 7">
   <button id="closeMenu" type="button" autofocus>Close</button>
   <nav class="dots" id="dots" aria-label="Chapters"></nav>
+  <button type="button" id="partsMenu">Explore parts</button>
   <button type="button" id="specLink" data-number="↓">Technical data</button>
 </dialog>
 
 <section class="sec center top" data-r="0,0,0.06,0.1" data-name="Start">
   <h1>Sportback</h1><div class="edition">Performance</div>
+  <button id="partsStart" class="btn" type="button">Explore parts</button>
   <div class="scrollcue">Scroll to explore</div>
 </section>
 
@@ -421,7 +453,7 @@ const tailSeg = new T.MeshStandardMaterial({ color: 0x2a0003, emissive: 0xff0300
 // dark chrome reflector behind the LEDs
 const lampHousing = new T.MeshStandardMaterial({ color: 0x1b1d22, metalness: 1, roughness: 0.22, envMapIntensity: 1.1 });
 const drlStrip = new T.MeshStandardMaterial({ color: 0xb0b7c0, roughness: 0.38, emissive: 0xeef4ff, emissiveIntensity: 0 });
-const lensGlow = new T.MeshPhysicalMaterial({ color: 0x414a58, emissive: 0xdbe6ff, emissiveIntensity: 0, metalness: 0.1, roughness: 0.12, clearcoat: 0.9, clearcoatRoughness: 0.07 });
+const lensGlow = new T.MeshPhysicalMaterial({ color: 0x070e18, emissive: 0xdbe6ff, emissiveIntensity: 0, metalness: 0.1, roughness: 0.12, clearcoat: 0.9, clearcoatRoughness: 0.07 });
 const metal = new T.MeshStandardMaterial({ color: 0x9ca2ad, metalness: 0.85, roughness: 0.32, envMapIntensity: 1.2 });
 const copper = new T.MeshStandardMaterial({ color: 0xb87344, metalness: 0.9, roughness: 0.3 });
 const dark = new T.MeshStandardMaterial({ color: 0x1a1c22, metalness: 0.6, roughness: 0.4 });
@@ -697,6 +729,44 @@ function applyCarbon(o) {
   o.material = carbon;
 }
 
+// ABT projector optics transferred to the original RS 7 share the same lens geometry.
+const beamPhase = {value:0};
+function installProjectors(o, side) {
+  const pos = o.geometry.attributes.position;
+  const uv = new Float32Array(pos.count*2);
+  const bounds = new T.Box3();
+  const point = new T.Vector3();
+  for (let i=0;i<pos.count;i++) bounds.expandByPoint(point.set(side*pos.getZ(i),pos.getY(i),0));
+  for (let i=0;i<pos.count;i++) {
+    uv[2*i] = (side*pos.getZ(i)-bounds.min.x)/(bounds.max.x-bounds.min.x);
+    uv[2*i+1] = (pos.getY(i)-bounds.min.y)/(bounds.max.y-bounds.min.y);
+  }
+  o.geometry.setAttribute('lampUV',new T.BufferAttribute(uv,2));
+  o.material = lensGlow;
+  lensGlow.onBeforeCompile = shader => {
+    shader.uniforms.beamPhase = beamPhase;
+    shader.vertexShader = 'attribute vec2 lampUV; varying vec2 vLamp;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLamp = lampUV;');
+    shader.fragmentShader = 'uniform float beamPhase; varying vec2 vLamp;\n' +
+      shader.fragmentShader.replace('#include <emissivemap_fragment>', `
+        float cell = floor(min(vLamp.x,.999)*12.0)/12.0;
+
+    // Two upper projectors and a lower bank of recessed reflectors.
+    vec2 p = vec2(vLamp.x, vLamp.y * .376);
+    vec2 a = (p - vec2(.468,.288)) / vec2(.053,.046);
+    vec2 b = (p - vec2(.747,.326)) / vec2(.057,.046);
+    float r = min(length(a), length(b));
+    float core = 1.0 - smoothstep(.12, .87, r);
+    float rim = 1.0 - smoothstep(.04,.16, abs(r - .88));
+    float lower = 1.0 - smoothstep(.018,.065,abs(p.y - .073 - p.x*.044));
+    float facing = max(0.0, dot(normal, normalize(vViewPosition)));
+    float power = smoothstep(cell, cell + .14, beamPhase);
+    vec3 lens = vec3(.024,.053,.096) + vec3(.18,.42,.85) * rim;
+    vec3 light = vec3(.78,.91,1.0) * (3.8*core + .78*lower) * facing;
+    totalEmissiveRadiance = power * (lens + light);
+  `);
+  };
+}
 const signalPhase = { value: -1 };
 const matrixPhase = { value: 1 };
 function installLampSweep(o, front, side) {
@@ -765,9 +835,9 @@ function brakeRotorGeometry(radius, holeColumns) {
   ring.holes.push(circle(new T.Path(), 0, 0, radius * 0.55, 64));
   for (let column = 0; column < holeColumns; column++) {
     for (let row = 0; row < 4; row++) {
-      const angle = 2 * PI * column / holeColumns + row * 0.057;
+      const angle = 2 * PI * column / holeColumns + row * .033 + row * row * .009;
       const r = radius * (0.67 + row * 0.086);
-      ring.holes.push(circle(new T.Path(), r * Math.cos(angle), r * Math.sin(angle), 0.0042, 8));
+      ring.holes.push(circle(new T.Path(), r * Math.cos(angle), r * Math.sin(angle), 0.0036, 10));
     }
   }
   const geo = new T.ExtrudeGeometry(ring, { depth: 0.025, bevelEnabled: false }).translate(0, 0, -0.0125);
@@ -798,11 +868,11 @@ function installModelBrakes(pivots) {
   const surface = new T.CanvasTexture(canvas);
   surface.encoding = T.sRGBEncoding;
   surface.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-  const brakeFace = new T.MeshStandardMaterial({ map: surface, color: 0x111214, roughness: 0.65, metalness: 0.48, envMapIntensity: 0.26 });
+  const brakeFace = new T.MeshStandardMaterial({ map: surface, color: 0x303237, roughness: 0.47, metalness: 0.68, envMapIntensity: 0.5 });
   const ceramicEdge = new T.MeshStandardMaterial({ color: 0x030304, roughness: 0.83, metalness: 0.10, envMapIntensity: 0.28 });
   const hatMaterial = new T.MeshStandardMaterial({ color: 0x060708, roughness: 0.56, metalness: 0.64, envMapIntensity: 0.34 });
-  const ventInterior = new T.MeshBasicMaterial({ color: 0x101112, side: T.DoubleSide, toneMapped: false });
-  const sizes = [[0.220, 12], [0.185, 10]].map(([radius, columns]) => {
+  const ventInterior = new T.MeshBasicMaterial({ color: 0x010101, side: T.DoubleSide, toneMapped: false });
+  const sizes = [[0.220, 22], [0.185, 18]].map(([radius, columns]) => {
     const hat = new T.LatheGeometry([
       [0, -0.014], [radius * 0.58, -0.014], [radius * 0.58, 0.01],
       [radius * 0.49, 0.014], [0.084, 0.032], [0, 0.032],
@@ -810,7 +880,9 @@ function installModelBrakes(pivots) {
     const vent = new T.RingGeometry(radius * 0.55, radius * 0.97, 96);
     return { ring: brakeRotorGeometry(radius, columns), hat, vent };
   });
-  const bobbin = new T.CylinderGeometry(0.006, 0.006, 0.004, 8).rotateX(PI / 2);
+  const hardware = new T.MeshStandardMaterial({color:0x414347, metalness:.8, roughness:.34});
+  const bobbin = new T.LatheGeometry([[0,.001],[.003,.001],[.003,.004],[.005,.004],[.006,.003],[.006,0]]
+    .reverse().map(p=>new T.Vector2(...p)), 10).rotateX(PI/2);
   pivots.forEach(({ spin, front, c }) => {
     const axis = Math.sign(c.z);
     const { ring, hat, vent } = sizes[front ? 0 : 1];
@@ -820,10 +892,12 @@ function installModelBrakes(pivots) {
     brake.position.z = axis * 0.038;
     if (axis < 0) brake.rotation.y = PI;
     brake.add(mesh(ring, [brakeFace, ceramicEdge]), mesh(hat, hatMaterial), mesh(vent, ventInterior));
-    for (let i = 0; i < 10; i++) {
-      const angle = i * 2 * PI / 10;
-      brake.add(mesh(bobbin, discMat, [r * Math.cos(angle), r * Math.sin(angle), 0.015]));
+    const bolts = new T.InstancedMesh(bobbin, hardware, 12);
+    for (let i = 0; i < bolts.count; i++) {
+      const angle = i * 2 * PI / bolts.count;
+      bolts.setMatrixAt(i, new T.Matrix4().makeTranslation(r*Math.cos(angle), r*Math.sin(angle), .013));
     }
+    brake.add(bolts);
     spin.add(brake);
   });
 }
@@ -1330,6 +1404,7 @@ function onModel(gltf) {
       if (['plasticBB', 'plasticGlossy', 'metal_dark', 'black'].includes(materialName)) o.material = grille;
     }
     if (/^P_headlight/.test(key) && materialName === 'metal_dark') o.material = lampHousing;
+    if (/^P_headlight/.test(key) && materialName === 'ledBlue') installProjectors(o, key.endsWith('L') ? -1 : 1);
     if (/^P_headlight/.test(key) && materialName === 'drlseg') installLampSweep(o, true, key.endsWith('L') ? -1 : 1);
     if (/^P_taillight/.test(key) && materialName === 'glass_orange') {
       o.material = indicator;
@@ -1545,7 +1620,7 @@ function buildSpoiler(g) {
   const liningGeo = new T.BufferGeometry().setFromPoints(pocketWalls); liningGeo.computeVertexNormals();
   recess.add(new T.Mesh(liningGeo, wellMat));
   const armMat = new T.MeshStandardMaterial({ color: 0x070809, metalness: 0.42, roughness: 0.62, envMapIntensity: 0.35 });
-  const pinMat = new T.MeshStandardMaterial({ color: 0x13161a, metalness: 0.54, roughness: 0.58, envMapIntensity: 0.48 });
+  const pinMat = new T.MeshStandardMaterial({ color: 0x41444a, metalness: 0.8, roughness: 0.36, envMapIntensity: 0.68 });
   const sleeveGeo = chamferedBox(0.042, 0.020, 0.036, 0.003);
   const linkGeo = chamferedBox(0.08, 0.014, 0.026, 0.002);
   const pinGeo = new T.CylinderGeometry(pinRadius, pinRadius, pinWidth, 24).rotateX(PI / 2);
@@ -1561,7 +1636,7 @@ function buildSpoiler(g) {
       endGroup.add(mesh(pinGeo, pinMat, [0, 0, 0]));
       for (const side of [-1, 1]) {
         const end = side * pinWidth / 2;
-        endGroup.add(mesh(hubGeo, armMat, [0, 0, end]), mesh(socketGeo, liner, [0, 0, end]));
+        endGroup.add(mesh(hubGeo, pinMat, [0, 0, end]), mesh(socketGeo, liner, [0, 0, end + side * .00035]));
       }
     }
     recess.add(mesh(chamferedBox(0.048, 0.022, 0.048, 0.004), armMat, [baseX, baseY - 0.010, z]));
@@ -1825,6 +1900,91 @@ inspectionButtons.forEach(button => {
   });
 });
 
+// Component viewer uses the installed car, with a separate camera pose per part.
+const details = document.getElementById('details');
+const partDrag = document.getElementById('partDrag');
+const detailInputs = [...details.querySelectorAll('input')];
+const [wheelTurn, wheelSpin, wingLift] = detailInputs;
+const partAngle = {lamp:.59, wheel:1.29, wing:2.59};
+let part = 'lamp', lightMode = 'beam', azimuth = 0, elevation = 0, magnify = 1;
+function selectMode(mode) {
+  lightMode = mode;
+  details.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+}
+function selectPart(name) {
+  part = name;
+  azimuth = elevation = 0;
+  magnify = 1;
+  details.querySelectorAll('[data-part-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.partView === part)));
+  details.querySelectorAll('[data-panel]').forEach(el => el.hidden = el.dataset.panel !== part);
+}
+for (const input of detailInputs) {
+  input.oninput = () => {
+    const value = input.value + (input === wingLift ? '%' : '°');
+    input.nextElementSibling.textContent = value;
+    input.setAttribute('aria-valuetext', value);
+  };
+  input.oninput();
+}
+details.querySelectorAll('[data-part-view]').forEach(b => b.onclick = () => selectPart(b.dataset.partView));
+details.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => selectMode(b.dataset.mode));
+document.getElementById('partReset').onclick = () => {
+  selectPart(part);
+  if (part === 'lamp') selectMode('beam');
+  for (const input of detailInputs) if (!input.closest('[hidden]')) {
+    input.value = input.defaultValue;
+    input.oninput();
+  }
+};
+function partZoom(factor) { magnify = T.MathUtils.clamp(magnify * factor, .8, 2.4); }
+document.getElementById('partIn').onclick = () => partZoom(1.2);
+document.getElementById('partOut').onclick = () => partZoom(1/1.2);
+partDrag.onwheel = e => { e.preventDefault(); partZoom(Math.exp(-e.deltaY*.001)); };
+let lastX, lastY;
+partDrag.onpointerdown = e => {
+  if (!e.isPrimary) return;
+  partDrag.setPointerCapture(e.pointerId);
+  lastX = e.clientX; lastY = e.clientY;
+};
+partDrag.onpointermove = e => {
+  if (!partDrag.hasPointerCapture(e.pointerId)) return;
+  const speed = 1.6 / Math.min(innerWidth,innerHeight);
+  azimuth = T.MathUtils.clamp(azimuth + (e.clientX-lastX)*speed, -.57,.57);
+  elevation = T.MathUtils.clamp(elevation + (e.clientY-lastY)*speed, -.15,.38);
+  lastX = e.clientX; lastY = e.clientY;
+};
+for (const event of ['pointerdown','pointermove','touchstart','touchmove']) {
+  details.addEventListener(event, e => e.stopPropagation());
+}
+let savedView;
+function openParts() {
+  if (!ready || details.open) return;
+  menu.close();
+  skipOpening();
+  savedView = {inspection, spoilerOverride, spoilerTravel, speedSpoiler};
+  down = false; vel = 0;
+  selectPart('lamp');
+  selectMode('beam');
+  details.showModal();
+}
+document.getElementById('partsMenu').onclick = document.getElementById('partsStart').onclick = openParts;
+document.getElementById('leaveParts').onclick = () => details.close();
+details.onclose = () => {
+  ({inspection, spoilerOverride, spoilerTravel, speedSpoiler} = savedView);
+};
+function partCamera() {
+  const wheel = part === 'wheel', wing = part === 'wing';
+  if (wheel) cL.copy(wheels.find(w => w.front && w.c.z > 0).c);
+  else if (wing) cL.set(-2.23,1.01,0);
+  else cL.copy(lampFocus);
+  const a = partAngle[part] + azimuth;
+  const h = (wing ? .22 : .14) + elevation;
+  const half = Math.tan(camera.fov * PI / 360);
+  const distance = Math.max((wheel ? .54 : wing ? .99 : .39) / (half*camera.aspect),
+    (wheel ? .80 : wing ? .56 : .31) / half);
+  cP.set(Math.cos(a)*Math.cos(h),Math.sin(h),Math.sin(a)*Math.cos(h)).multiplyScalar(distance).add(cL);
+}
+
 // drag rotate
 let drag = 0, vel = 0, down = false, lx = 0;
 const ptr = { x: 0, y: 0 };
@@ -2030,7 +2190,9 @@ function frame(now) {
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05), t = clock.elapsedTime;
   if (!staticView) adapt(raw);
   cur += (target - cur) * Math.min(1, dt * 4.5);
-  const p = cur;
+  const viewing = details.open;
+  const p = viewing ? 0 : cur;
+  const lighting = viewing && part === 'lamp';
   // Use elapsed time for both the V8 and the reveal, even on slow frames.
   const ig = ignitionAt === null ? -1 : (performance.now() - ignitionAt) / 1000;
   const openingTime = skipped ? 8 : ig;
@@ -2081,15 +2243,21 @@ function frame(now) {
     signalPhase.value = cycle > 0.52 ? 0 : Math.min(1, cycle / 0.4);
   }
   matrixPhase.value = ss(1.24, 1.82, sinceStart);
-  const lamp = ss(1.24, 1.55, sinceStart), tail = ss(0.15, 0.65, sinceStart);
+  if (lighting) {
+    const pulse = now % 850;
+    signalPhase.value = lightMode === 'signal' ? (pulse < 620 ? Math.min(1,pulse/480) : 0) : -1;
+    matrixPhase.value = lightMode === 'off' ? 0 : 1;
+  }
+  const lamp = lighting ? Number(lightMode === 'beam') : ss(1.24, 1.55, sinceStart), tail = ss(0.15, 0.65, sinceStart);
   renderer.toneMappingExposure = 0.95 * w;
   // Keep the unlit projectors dark during the two amber sweeps.
   const lensLevel = .035 + .965 * lamp;
   drl.color.setScalar(lensLevel);
+  beamPhase.value = 1.08 * (lighting ? lamp : ss(1.47,1.95,sinceStart));
   drl.emissiveIntensity = 2.4 * lamp;
   tailMat.emissiveIntensity = 0.95 * tail;
   beams.forEach(b => b.intensity = 3.8 * lamp);
-  drlStrip.emissiveIntensity = 2.4 * lamp; lensGlow.emissiveIntensity = 0.48 * lamp;
+  drlStrip.emissiveIntensity = 2.4 * (lighting ? matrixPhase.value : lamp); lensGlow.emissiveIntensity = 0.48 * lamp;
   tailLens.emissiveIntensity = 0.18 * tail; tailSeg.emissiveIntensity = 0.63 * tail;
   tailBar.scale.z = Math.max(0.001, ss(0.5, 0.9, wake));
 
@@ -2113,15 +2281,16 @@ function frame(now) {
   speedSpoiler = speedSpoiler ? simulatedSpeed > 60 : simulatedSpeed >= 100;
   const spoilerOpen = designPreview ? (spoilerOverride ?? true) : speedSpoiler;
   spoilerTravel = T.MathUtils.clamp(spoilerTravel + Math.min(raw, 0.12) * (spoilerOpen ? 0.8 : -1), 0, 1);
-  poseSpoiler(T.MathUtils.smootherstep(spoilerTravel, 0, 1));
+  poseSpoiler(viewing && part === 'wing' ? wingLift.valueAsNumber / 100 : T.MathUtils.smootherstep(spoilerTravel, 0, 1));
   signalDemo.disabled = !ready || !designPreview || !useModel;
   spoilerToggle.disabled = !ready || !designPreview;
   const spoilerLabel = spoilerOpen ? 'Retract spoiler' : 'Extend spoiler';
   if (spoilerToggle.textContent !== spoilerLabel) spoilerToggle.textContent = spoilerLabel;
 
   wspin += dt * tun * 26;
-  const steerA = Math.sin(t * 1.4) * 0.38 * steer;
-  wheels.forEach(o => { o.spin.rotation.z = -wspin; o.root.rotation.y = o.front ? steerA : -steerA * 0.18; });
+  const wheelView = viewing && part === 'wheel';
+  const steerA = wheelView ? T.MathUtils.degToRad(wheelTurn.valueAsNumber) : Math.sin(t * 1.4) * 0.38 * steer;
+  wheels.forEach(o => { o.spin.rotation.z = wheelView ? -T.MathUtils.degToRad(wheelSpin.valueAsNumber) : -wspin; o.root.rotation.y = o.front ? steerA : -steerA * 0.18; });
 
   if (!down) { vel *= 0.95; drag += vel; }
   car.rotation.y = fin * (t * 0.18 + drag);
@@ -2174,7 +2343,8 @@ function frame(now) {
   });
   // Fit the steering wheel and centre stack together on portrait displays.
   const cabinZoom = Math.min(.81, camera.aspect * Math.tan(camera.fov * PI / 360) / .605);
-  const zoom = T.MathUtils.lerp(1, cabinZoom, inspectionShots.cabin.blend);
+  if (viewing) partCamera();
+  const zoom = viewing ? magnify : T.MathUtils.lerp(1, cabinZoom, inspectionShots.cabin.blend);
   if (camera.zoom !== zoom) { camera.zoom = zoom; camera.updateProjectionMatrix(); }
   camera.position.copy(cP); camera.lookAt(cL);
 

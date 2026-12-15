@@ -5,8 +5,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RS 7 Sportback performance — Test Demo</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@200;300;400;500;600&display=swap" rel="stylesheet">
+<link rel="preload" href="test/montserrat.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="test/studio.webp" as="image">
 <style>
   :root { --bg:#05060a; --fg:#eef1f6; --mute:#8b93a3; --line:rgba(238,241,246,.14); --red:#d0162f; --blue:#4c7dff; }
   * { box-sizing:border-box; margin:0; padding:0; }
@@ -117,31 +117,38 @@
   #intro.hide { opacity:0; pointer-events:none; }
   #err { display:none; position:fixed; inset:0; z-index:30; background:var(--bg); padding:40px; text-align:center; align-items:center; justify-content:center; color:var(--mute); }
 </style>
+<link rel="stylesheet" href="test/studio.css">
 </head>
-<body class="opening">
+<body class="opening waiting">
 <canvas id="gl"></canvas>
-<div id="intro"><div class="w">Loading</div><div class="bar"><i id="introBar"></i></div>
-  <div id="startWrap"><button id="startBtn">Engine<b>Start</b>Stop</button><button id="quiet">No sound</button></div></div>
+<div id="intro"><div class="coverTitle"><h1>Sportback</h1><div class="edition">Performance</div></div><div class="w">Loading</div><div class="bar"><i id="introBar"></i></div>
+  <div id="startWrap"><button id="startBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v9M7 5a9 9 0 1 0 10 0"/></svg>Start engine</button><button id="quiet">Continue silently</button></div></div>
 <button type="button" id="skip-intro" hidden>Skip intro ›</button>
 <div id="err" role="alert"><div>Could not load the 3D scene.<br>
   <button type="button" class="btn" onclick="location.reload()">Retry</button></div></div>
 
 <header>
-  <div class="brand">RS<i>·</i>7 Sportback</div>
-  <div class="meta"><button id="sndBtn" type="button" aria-label="Engine sound" aria-pressed="false" disabled>Sound: off</button><span>Fan project</span><b id="pct">00</b></div>
+  <div class="brand" aria-label="RS 7">RS 7</div>
+  <div class="meta">
+    <button id="sndBtn" type="button" aria-label="Engine sound" aria-pressed="false">Sound off</button>
+    <button id="menuBtn" type="button" aria-haspopup="dialog" aria-controls="chapters">Menu</button>
+  </div>
 </header>
-
-<nav class="dots" id="dots"></nav>
+<div class="signature">Fan project.</div>
+<button class="counter" type="button" aria-label="Choose chapter"><b id="pct">01</b> / 06</button>
+<dialog id="chapters" aria-label="Explore the RS 7">
+  <button id="closeMenu" type="button" autofocus>Close</button>
+  <nav class="dots" id="dots" aria-label="Chapters"></nav>
+  <button type="button" id="specLink" data-number="↓">Technical data</button>
+</dialog>
 
 <section class="sec center top" data-r="0,0,0.06,0.1" data-name="Start">
-  <div class="eyebrow">Sportback · performance</div>
-  <h1>RS <em>7</em></h1>
-  <p class="lead" style="margin-top:18px">4.0 litres, a V8 and 630 hp under the long bonnet of a five-door coupé.</p>
-  <div class="scrollcue">Scroll</div>
+  <h1>Sportback</h1><div class="edition">Performance</div>
+  <div class="scrollcue">Scroll to explore</div>
 </section>
 
 <section class="sec" data-r="0.12,0.16,0.27,0.31" data-name="Design" data-focus="0.25">
-  <div class="eyebrow">01 — Silhouette</div>
+  <div class="eyebrow">02 — Silhouette</div>
   <h2>A coupé with <em>five</em> doors</h2>
   <p class="lead">5,009 mm long, with a roofline that flows smoothly into the tail. At 100 km/h a spoiler extends from the boot lid.</p>
   <button type="button" class="btn" id="spoiler-toggle" disabled>Retract spoiler</button>
@@ -149,7 +156,7 @@
 </section>
 
 <section class="sec top" id="inside" data-r="0.33,0.38,0.48,0.53" data-name="Inside" data-focus="0.43">
-  <div class="eyebrow">02 — Inside</div>
+  <div class="eyebrow">03 — Inside</div>
   <h2>Under the <em>body</em></h2>
   <p class="lead">Explore the cabin and the 4.0 TFSI V8. Its twin turbochargers sit between the two cylinder banks.</p>
   <div class="inspection-options" id="inspection-options" hidden>
@@ -160,7 +167,7 @@
 </section>
 
 <section class="sec" data-r="0.55,0.59,0.69,0.73" data-name="Performance">
-  <div class="eyebrow">03 — Performance</div>
+  <div class="eyebrow">04 — Performance</div>
   <h2>Pure <em>thrust</em></h2>
   <div class="nums">
     <div><b data-to="630">0<sup>hp</sup></b><small>at 6,000 rpm</small></div>
@@ -171,13 +178,13 @@
 </section>
 
 <section class="sec right" data-r="0.75,0.79,0.86,0.9" data-name="Chassis">
-  <div class="eyebrow">04 — Chassis</div>
+  <div class="eyebrow">05 — Chassis</div>
   <h2>Grip on <em>22″</em></h2>
   <p class="lead">285/30 R22 tyres, ceramic brakes with 440 mm front discs and all-wheel steering (optional). The air suspension is 50% stiffer than on the A7 and can raise the body by 20 mm.</p>
 </section>
 
 <section class="sec center top" data-r="0.92,0.96,2,3" data-name="Overview">
-  <div class="eyebrow">Gloss black · Carbon</div>
+  <div class="eyebrow">06 — Overview</div>
   <h2>See it from <em>every angle</em></h2>
   <p class="lead">Drag with your finger or mouse. Full specs below.</p>
   <p style="margin-top:14px;font-size:10px;letter-spacing:.2em;color:var(--mute)">3D model: Pisano Industries · CC BY</p>
@@ -191,7 +198,7 @@
 
 <div id="story"></div>
 
-<section id="specs">
+<section id="specs" inert>
   <div class="wrap">
     <div class="eyebrow">Technical data</div>
     <h2>All the <em>details</em></h2>
@@ -1572,8 +1579,8 @@ wallCanvas.height = 1024;
 const wallCtx = wallCanvas.getContext('2d');
 const wash = wallCtx.createLinearGradient(0, 0, 0, 1024);
 for (const [level, color] of [
-  [0, '#05060a'], [0.52, '#0c1019'], [0.82, '#242936'], [0.93, '#35303a'],
-  [0.975, '#541623'], [0.984, '#b81626'], [0.986, '#ff3945'], [0.989, '#48141c'], [1, '#111219'],
+  [0, '#05060a'], [0.52, '#0c1019'], [0.82, '#282a30'], [0.93, '#4b505a'],
+  [0.975, '#696f79'], [0.99, '#90939b'], [1, '#2b2d30'],
 ]) wash.addColorStop(level, color);
 wallCtx.fillStyle = wash;
 wallCtx.fillRect(0, 0, 16, 1024);
@@ -1743,9 +1750,33 @@ const bump = (p, a, b, c, d) => ss(a, b, p) * (1 - ss(c, d, p));
 const story = document.getElementById('story');
 const secs = [...document.querySelectorAll('.sec')].map(el => ({ el, r: el.dataset.r.split(',').map(Number), name: el.dataset.name }));
 const dotsEl = document.getElementById('dots');
+const menu = document.getElementById('chapters');
+const openMenu = () => menu.showModal();
+document.getElementById('menuBtn').onclick = openMenu;
+document.querySelector('.counter').onclick = openMenu;
+document.getElementById('closeMenu').onclick = () => menu.close();
+menu.onclick = e => { if (e.clientX < menu.getBoundingClientRect().left) menu.close(); };
+let queuedChapter = null;
+function visit(index) {
+  menu.close();
+  if (!introEl.classList.contains('ready')) {
+    queuedChapter = index;
+    return;
+  }
+  if (!ready) go(!muted);
+  skipOpening();
+  const targets = [0, .25, .43, .65, .83, 1];
+  const top = index === secs.length ? document.getElementById('specs').offsetTop :
+    targets[index] * (story.offsetHeight - innerHeight);
+  scrollTo({top, behavior: reducedMotion.matches ? 'instant' : 'smooth'});
+}
+document.getElementById('specLink').onclick = () => visit(secs.length);
 const dots = secs.map((s, i) => {
-  const a = document.createElement('a'); a.innerHTML = '<span>' + s.name + '</span>';
-  a.onclick = () => { const target = Number(s.el.dataset.focus ?? ((s.r[0] + s.r[1]) / 2 + 0.02)); scrollTo({ top: target * (story.offsetHeight - innerHeight), behavior: 'smooth' }); };
+  const a = document.createElement('button');
+  a.type = 'button';
+  a.dataset.number = String(i+1).padStart(2,'0');
+  a.textContent = s.name;
+  a.onclick = () => visit(i);
   dotsEl.appendChild(a); return a;
 });
 const nums = [...document.querySelectorAll('[data-to]')].map(el => ({ el, to: +el.dataset.to, dec: +(el.dataset.dec || 0), sup: el.querySelector('sup').outerHTML }));
@@ -1753,7 +1784,7 @@ const labels = [...document.querySelectorAll('.label')].map(el => {
   const anchors = { engine: [1.55, 1.15, 0], gearbox: [0.84, 0.75, 0], diff: [WRr, 0.62, 0], strut: [WF, 0.85, 0.66], battery: [-2.0, 0.75, 0] };
   return { el, part: parts[el.dataset.part], a: new T.Vector3(...anchors[el.dataset.part]) };
 });
-document.getElementById('toTop').onclick = () => scrollTo({ top: 0, behavior: 'smooth' });
+document.getElementById('toTop').onclick = () => visit(0);
 const pctEl = document.getElementById('pct');
 const signalDemo = document.getElementById('signal-demo');
 let signalStart = -Infinity;
@@ -1818,17 +1849,21 @@ let ignitionAt = null, muted = true, previousSpeed = 0;
 const sndBtn = document.getElementById('sndBtn');
 function setMuted(value) {
   muted = value;
-  sndBtn.textContent = muted ? 'Sound: off' : 'Sound: on';
+  sndBtn.textContent = muted ? 'Sound off' : 'Sound on';
   sndBtn.setAttribute('aria-pressed', String(!muted));
   engineAudio.setMuted(muted || document.hidden);
-  if (!muted) {
+  if (!muted && ready) {
     engineAudio.enable().then(enabled => {
       if (!enabled && !muted) setMuted(true);
       else engineAudio.setMuted(muted || document.hidden);
     });
   }
 }
-sndBtn.addEventListener('click', () => setMuted(!muted));
+let soundSelected = false;
+sndBtn.addEventListener('click', () => {
+  soundSelected = true;
+  setMuted(!muted);
+});
 document.addEventListener('visibilitychange', () => engineAudio.setMuted(muted || document.hidden));
 const skipIntro = document.getElementById('skip-intro');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -1848,8 +1883,10 @@ addEventListener('scroll', skipOpening, { passive: true });
 
 const go = withSound => {
   if (ready || !introEl.classList.contains('ready')) return;
+  document.body.classList.remove('waiting');
   introEl.classList.add('hide');
   introEl.inert = true;
+  document.getElementById('specs').inert = false;
   skipIntro.hidden = false;
   if (reducedMotion.matches || scrollY > 0) skipOpening();
   else skipIntro.focus({ preventScroll: true });
@@ -1858,7 +1895,7 @@ const go = withSound => {
   sndBtn.disabled = false;
   setMuted(!withSound);
 };
-document.getElementById('startBtn').addEventListener('click', () => go(true));
+document.getElementById('startBtn').addEventListener('click', () => go(!soundSelected || !muted));
 document.getElementById('quiet').addEventListener('click', () => go(false));
 // headlight beams that light the floor
 const beams = [];
@@ -2019,7 +2056,9 @@ function frame(now) {
     const hero = 1 - ss(0.05, 0.12, p);
     cP.lerp(portraitHero, hero);
     cL.y = T.MathUtils.lerp(cL.y, 0.6, hero);
-    cP.sub(cL).multiplyScalar(1.75 - Math.max(0.58, camera.aspect) * 0.55).add(cL);
+    const spread = ex * (1 - ss(.55,.95,camera.aspect));
+    cP.sub(cL).multiplyScalar((1.75 - Math.max(.58,camera.aspect)*.55) * (1 + .32*spread)).add(cL);
+    cL.y += .52*spread;
   }
   if (!touch) { cP.x += ptr.x * 0.5; cP.y -= ptr.y * 0.3; }
   // Start low at the grille, then orbit on a widening arc to the normal hero pose.
@@ -2046,22 +2085,25 @@ function frame(now) {
   camera.position.copy(cP); camera.lookAt(cL);
 
   // UI
-  pctEl.textContent = String(Math.round(p * 100)).padStart(2, '0');
+  document.body.classList.toggle('inSpecs', scrollY > max + 90);
   let active = -1;
   secs.forEach((s, i) => {
     const [A, B, C, D] = s.r;
     const o = (A === B ? 1 - ss(C, D, p) : bump(p, A, B, C, D)) * ss(6, 8, openingTime);
     s.el.style.opacity = o.toFixed(3);
+    s.el.inert = o < .3 || scrollY > max + 90;
     const y = (1 - o) * 24, base = s.el.classList.contains('center') ? 'translateX(-50%) ' : '';
     s.el.style.transform = base + 'translateY(' + y.toFixed(1) + 'px)';
     if (p >= A - 0.03) active = i;
   });
+  pctEl.textContent = String(active+1).padStart(2,'0');
   dots.forEach((d, i) => d.classList.toggle('on', i === active));
   const nk = ss(0.56, 0.64, p);
   nums.forEach(n => { const val = (n.to * nk).toFixed(n.dec); n.el.innerHTML = (n.dec ? val : Math.round(n.to * nk).toLocaleString('en-US')) + n.sup; });
   car.updateMatrixWorld();
   // project labels, then nudge overlapping ones upward so text never collides
   const labelOpacity = ss(0.6, 1, ex).toFixed(2);
+  const panel = labelOpacity !== '0.00' ? inside.getBoundingClientRect() : null;
   const placed = [];
   if (labelOpacity === '0.00') labels.forEach(({ el }) => { if (el.style.opacity !== '0') el.style.opacity = '0'; });
   else labels.map(l => {
@@ -2072,10 +2114,16 @@ function frame(now) {
     if (!q.vis) { q.l.el.style.opacity = '0'; return; }
     const w = q.l.el.offsetWidth || 160; let y = q.y, guard = 0;
     while (guard++ < 30 && placed.some(r => Math.abs(r.y - y) < 18 && Math.abs(r.x - q.x) < (w + r.w) / 2 + 8)) y -= 18;
+    const left = q.x - w / 2, right = q.x + w / 2;
+    if (left < 10 || right > innerWidth - 10 || y < 110 ||
+        (left < panel.right + 8 && y < panel.bottom + 54)) {
+      q.l.el.style.opacity = '0';
+      return;
+    }
     placed.push({ x: q.x, y, w });
     q.l.el.style.opacity = labelOpacity;
     q.l.el.style.left = q.x.toFixed(1) + 'px';
-    q.l.el.style.top = y.toFixed(1) + 'px';
+    q.l.el.style.top = q.y.toFixed(1) + 'px';
     q.l.el.style.paddingBottom = (30 + (q.y - y)) + 'px';
   });
 
@@ -2103,6 +2151,7 @@ loadRS7([
   await new Promise(requestAnimationFrame);
   frame(performance.now());
   introEl.classList.add('ready');
+  if (queuedChapter !== null) visit(queuedChapter);
 }).catch(error => {
   console.error(error);
   document.getElementById('err').style.display = 'flex';

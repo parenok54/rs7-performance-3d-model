@@ -1,0 +1,127 @@
+@font-face{font-family:Montserrat;src:url(montserrat.woff2) format('woff2');font-weight:100 900;font-display:swap}
+:root{--bg:#08090b;--red:#ed001a;--mute:#aeb0b5;--line:#ffffff24;--gutter:clamp(20px,3vw,64px);--small:clamp(10px,.86vw,16px)}
+body.waiting,html:has(#chapters[open]){overflow:hidden}
+button{font-family:inherit}
+button:focus-visible{outline:2px solid white;outline-offset:5px}
+#intro{overflow:hidden;background:#090a0c;justify-content:end;padding-bottom:5dvh}
+#intro::before{content:'';position:absolute;inset:0;background:center 52% / min(134vw,178dvh) auto no-repeat url(studio.webp);pointer-events:none}
+#intro::after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 74%,#04050799);pointer-events:none}
+#intro>*{z-index:1}
+.coverTitle{position:absolute;top:7dvh;text-align:center}
+.coverTitle h1,.sec h1{font-size:min(11.6vw,19.5dvh);font-weight:185;letter-spacing:-.077em;line-height:1.04;padding:0 .1em .2em;background:linear-gradient(164deg,#fff 13%,#999a9e 32%,white 57%,#999 85%);background-clip:text;color:transparent}
+.edition{font-weight:460;font-size:min(1.34vw,2.38dvh);text-transform:uppercase;letter-spacing:1.15em;padding-left:1.15em;margin-top:-1.2em}
+body.opening.waiting header{visibility:visible}
+header{z-index:23;padding:1.5dvh var(--gutter);mix-blend-mode:normal;color:white}
+body:not(.waiting) header{background:linear-gradient(#06070ad9,transparent)}
+.brand{display:flex;align-items:center;gap:.18em;font-weight:790;font-size:clamp(22px,2.6vw,52px);line-height:1;letter-spacing:-.06em;transform:skew(-19deg) scaleX(1.22);transform-origin:left}
+.brand::before{content:'';width:.8em;height:.68em;background:var(--red)}
+.meta{gap:clamp(25px,3.5vw,80px)}
+#sndBtn,#menuBtn,#closeMenu,.counter{display:flex;align-items:center;gap:.8em;min-height:44px;padding:0;font:500 var(--small) Montserrat,sans-serif;letter-spacing:.13em;text-transform:uppercase;background:none;border:none;color:#fff;cursor:pointer}
+#sndBtn::after{content:'';width:1.45em;height:1.2em;background:linear-gradient(currentColor,currentColor) 0 60%/9% 45%,linear-gradient(currentColor,currentColor) 25% 50%/9% 100%,linear-gradient(currentColor,currentColor) 50% 60%/9% 68%,linear-gradient(currentColor,currentColor) 75% 65%/9% 40%,linear-gradient(currentColor,currentColor) 100% 55%/9% 76%;background-repeat:no-repeat}
+#menuBtn::after{content:'';width:1.75em;height:.51em;border-block:1.5px solid}
+#startWrap{flex-direction:row;gap:3.4vw}
+#startBtn{width:auto;height:clamp(48px,7.3dvh,82px);padding:0 3.3vw;display:flex;align-items:center;gap:1em;background:var(--red);border:0;border-radius:2px;font:680 clamp(12px,1.28vw,24px) Montserrat,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:white;transition:background .2s}
+#startBtn:hover{background:#ff1831}
+#startBtn svg{width:1.42em;height:1.42em}
+#startBtn::before{display:none}
+#quiet{padding:12px 0;color:white;text-transform:none;letter-spacing:.025em;font-size:clamp(13px,1.32vw,24px);font-weight:400;text-decoration:underline;text-underline-offset:.45em;text-decoration-thickness:1px}
+#quiet:hover{color:#ddd}
+#intro .w{letter-spacing:.22em;color:#fff;font-weight:500}
+#intro .bar{margin:14px auto 2vh;width:min(240px,50vw);height:2px;background:#ffffff42}
+.signature,.counter{position:fixed;z-index:22;bottom:2.6dvh;right:var(--gutter);font-variant-numeric:tabular-nums}
+.signature{left:var(--gutter);right:auto;font-size:clamp(9px,.76vw,14px);text-transform:uppercase;letter-spacing:.27em;font-weight:550;line-height:44px}
+.counter::before{content:'';height:1px;width:3.8em;background:#ddd}
+#pct{font-weight:520}
+body.opening:not(.waiting) :is(.signature,.counter),body.inSpecs :is(.signature,.counter){display:none}
+#chapters{position:fixed;inset:0 0 0 auto;margin:0;width:min(100%,510px);height:100dvh;max-width:none;max-height:none;background:#0c0d10fa;color:white;border:0;padding:2vh var(--gutter) 40px;overscroll-behavior:contain}
+#chapters::backdrop{background:#02030599;backdrop-filter:blur(8px)}
+#closeMenu{margin-left:auto;margin-bottom:6vh}
+#closeMenu::after{content:'×';font-size:26px;font-weight:300}
+body.opening nav.dots,nav.dots{visibility:visible;position:static;transform:none;display:block}
+.dots button,#specLink{background:none;border:0;border-top:1px solid var(--line);width:100%;text-align:left;display:flex;gap:1.25em;align-items:center;cursor:pointer;font-size:clamp(20px,3.6vh,34px);font-weight:300;color:#eee;letter-spacing:-.04em;padding:.62em 0}
+.dots button::before,#specLink::before{content:attr(data-number);font-size:11px;font-weight:500;letter-spacing:.12em;color:#999}
+.dots .on::before,.dots button:hover,#specLink:hover{color:#ff3547}
+.dots .on::after{content:'';margin-left:auto;width:26px;height:2px;background:var(--red)}
+#specLink{font-size:16px;padding:22px 0}
+.sec{left:var(--gutter);right:var(--gutter);bottom:12dvh;text-shadow:0 1px 14px #000;max-width:440px}
+.sec.center{width:94vw}
+.sec.top{top:13dvh}
+.sec h1{font-size:min(10vw,14dvh);text-shadow:none}
+.sec .edition{margin-top:-.65em}
+.scrollcue{position:absolute;top:74dvh;width:100%;margin:0;color:white;font-weight:500}
+h2,#inside h2{letter-spacing:-.055em;font-size:clamp(34px,4.3vw,74px);font-weight:250}
+h2 em{font-weight:460}
+.eyebrow{font-weight:550;color:#d0d0d4;letter-spacing:.24em}
+.eyebrow::before{height:2px;width:34px}
+p.lead,#inside .lead{color:#e0e0e3;font-weight:400;line-height:1.5}
+.btn,#skip-intro{background:#101115e0;border-radius:2px;font:530 11px Montserrat,sans-serif;letter-spacing:.12em;min-height:44px;border:1px solid #ffffff66;padding:12px 18px}
+.btn:hover,.btn:focus-visible,#skip-intro:hover{background:#fafafa;color:#101012}
+#specs{background:linear-gradient(transparent,#090a0c 145px);padding-inline:var(--gutter)}
+#specs h2{font-size:clamp(42px,7vw,92px)}
+#specs .wrap{max-width:1220px}
+.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,325px),1fr))}
+.group h3{font-size:12px;font-weight:550;letter-spacing:.17em;border-color:#ffffff65}
+.group h3 span{color:#ff4053}
+.row{font-weight:400;gap:12px}
+.row dd{font-variant-numeric:tabular-nums}
+#toTop{background:var(--red);color:white;border:none}
+@media(min-aspect-ratio:18/10){
+  #intro::before{mask-image:linear-gradient(90deg,transparent,black calc(50% - 71dvh),black calc(50% + 71dvh),transparent)}
+}
+@media(max-aspect-ratio:4/3){
+  #intro::before{background-size:134vw auto;background-position:center 51%;mask-image:linear-gradient(transparent calc(51% - 38vw),black calc(51% - 25vw),black calc(51% + 23vw),transparent calc(51% + 38vw))}
+  .coverTitle{top:calc(51% - 34vw)}
+  .coverTitle h1,.sec h1{font-size:15.4vw}
+  .edition{font-size:1.8vw}
+  #intro{padding-bottom:max(9dvh,calc(49dvh - 37vw))}
+}
+@media(max-aspect-ratio:3/4){
+  .coverTitle{top:19dvh}
+  .coverTitle h1{font-size:18vw}
+  .edition{font-size:2.1vw;letter-spacing:.89em;padding-left:.89em;margin-top:0}
+  #intro{padding-bottom:11dvh}
+  #startWrap{flex-direction:column;gap:10px}
+  #startBtn{width:min(72vw,300px);justify-content:center;height:54px;font-size:14px}
+  .sec{bottom:10dvh}
+  .sec.top{top:12dvh}
+  .sec.center.top{top:14dvh}
+  #inside{max-width:90vw}
+  .sec h2{margin-bottom:10px}
+  .sec .eyebrow{margin-bottom:10px}
+  p.lead,#inside .lead{font-size:13px}
+  .nums{gap:12px;margin-top:12px}
+  .nums small{letter-spacing:.1em}
+  .signature,.counter{bottom:1dvh}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .coverTitle{top:10dvh}
+  .coverTitle h1{font-size:15dvh}
+  #intro{padding-bottom:3dvh}
+  #startBtn{height:42px}
+  .signature,.counter{bottom:2dvh}
+  #closeMenu{margin:0 0 0 auto}
+  .sec:not(.center){max-width:43vw;bottom:8dvh}
+  .sec.top{top:16dvh}
+  .sec h2,#inside h2{font-size:28px}
+  .sec .lead{font-size:12px}
+  .sec .btn{margin-top:6px;padding:8px;font-size:10px}
+  .nums{gap:8px;margin-top:4px}
+  .nums div b{font-size:26px}
+  .nums small{letter-spacing:0}
+  body:not(.waiting) .signature{display:none}
+}
+body.inSpecs .sec,body.inSpecs .label{visibility:hidden}
+@media(max-width:600px){
+  .label{font-size:8px;letter-spacing:.1em}
+  #inside:not([data-inspection]) .lead{display:none}
+  .sec .nums{grid-template-columns:1fr 1fr}
+  .nums div b{white-space:nowrap}
+}
+@media(max-height:700px) and (orientation:portrait){
+  .sec:not(.top) .lead{font-size:12px}
+  .sec:not(.top) h2{font-size:28px}
+  .sec:not(.top){bottom:9dvh}
+  #intro{padding-bottom:9dvh}
+  .coverTitle{top:16dvh}
+}
+#sndBtn[aria-pressed=true]::after{color:var(--red)}

@@ -1,0 +1,113 @@
+'use strict';
+
+// RS 7 Sportback performance technical data, June 2024. The shift point is for this demo.
+const engineGears = [4.714, 3.143, 2.106, 1.667, 1.285, 1.000, 0.839, 0.667];
+const tireCircumference = Math.PI * (21 * 0.0254 + 2 * 0.275 * 0.35);
+const idleRpm = 760;
+const ignitionCatch = 0.62;
+
+function engineRpm(speedKmh, ignitionAge) {
+  if (ignitionAge < ignitionCatch) return 0;
+  const sinceCatch = ignitionAge - ignitionCatch;
+  const startupRpm = idleRpm + 760 * (sinceCatch / 0.19) * Math.exp(1 - sinceCatch / 0.19);
+  const transmissionRpm = speedKmh / 3.6 / tireCircumference * 60 * 3.204;
+  const ratio = engineGears.find(gear => transmissionRpm * gear <= 6200) ?? engineGears[engineGears.length - 1];
+  return Math.max(startupRpm, Math.min(6500, transmissionRpm * ratio));
+}
+
+function exhaustWave(context) {
+  const real = new Float32Array(65);
+  const imag = new Float32Array(real.length);
+  // The two banks emit at uneven intervals within a four-stroke cycle.
+  const banks = [[0, 3, 5, 6], [1, 2, 4, 7]];
+  for (let harmonic = 1; harmonic < real.length; harmonic++) {
+    const decay = Math.exp(-harmonic / 19);
+    const phaseStep = -2 * Math.PI * harmonic;
+    banks.forEach((bank, side) => {
+      bank.forEach((firing, cylinder) => {
+        const offset = firing / 8 + side * 0.023;
+        const level = decay * (side ? 0.69 : 1) * (1 - cylinder * 0.075);
+        real[harmonic] += level * Math.cos(phaseStep * offset);
+        imag[harmonic] += level * Math.sin(phaseStep * offset);
+      });
+    });
+  }
+  return context.createPeriodicWave(real, imag);
+}
+
+const engineAudio = (() => {
+  let audio;
+
+  function create(context) {
+    const master = context.createGain();
+    master.gain.value = 0;
+    const compressor = context.createDynamicsCompressor();
+    compressor.threshold.value = -18;
+    compressor.ratio.value = 3;
+    master.connect(compressor).connect(context.destination);
+
+    const exhaust = context.createOscillator();
+    exhaust.setPeriodicWave(exhaustWave(context));
+    exhaust.frequency.value = idleRpm / 120;
+    const lowCut = context.createBiquadFilter();
+    lowCut.type = 'highpass';
+    lowCut.frequency.value = 33;
+    const tone = context.createBiquadFilter();
+    tone.type = 'lowpass';
+    tone.frequency.value = 300;
+    tone.Q.value = 0.55;
+    const exhaustGain = context.createGain();
+    exhaustGain.gain.value = 0;
+    exhaust.connect(lowCut).connect(tone).connect(exhaustGain).connect(master);
+    exhaust.start();
+
+    const noiseBuffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+    const samples = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    const noise = context.createBufferSource();
+    noise.buffer = noiseBuffer;
+    noise.loop = true;
+    const texture = context.createBiquadFilter();
+    texture.type = 'bandpass';
+    texture.frequency.value = 650;
+    const textureGain = context.createGain();
+    textureGain.gain.value = 0;
+    noise.connect(texture).connect(textureGain).connect(master);
+    noise.start();
+
+    return { context, master, exhaust, exhaustGain, tone, texture, textureGain };
+  }
+
+  return {
+    async enable() {
+      const Context = window.AudioContext || window.webkitAudioContext;
+      if (!Context) return false;
+      try {
+        audio ??= create(new Context());
+        await audio.context.resume();
+        return true;
+      } catch {
+        return false;
+      }
+    },
+
+    setMuted(muted) {
+      if (audio) audio.master.gain.setTargetAtTime(muted ? 0 : 0.72, audio.context.currentTime, 0.025);
+    },
+
+    update(rpm, load, ignitionAge) {
+      if (!audio) return;
+      const { context, exhaust, exhaustGain, tone, texture, textureGain } = audio;
+      const now = context.currentTime;
+      const cranking = ignitionAge >= 0 && ignitionAge < ignitionCatch;
+      const running = rpm > 0;
+      const frequency = running ? rpm / 120 : 2;
+      exhaust.frequency.setTargetAtTime(frequency, now, 0.045);
+      const strength = running ? 0.26 + 0.36 * load : cranking ? 0.12 : 0;
+      exhaustGain.gain.setTargetAtTime(strength, now, 0.045);
+      tone.frequency.setTargetAtTime(240 + rpm * 0.15 + 480 * load, now, 0.08);
+      texture.frequency.setTargetAtTime(cranking ? 380 : 650 + rpm * 0.09, now, 0.08);
+      textureGain.gain.setTargetAtTime(cranking ? 0.09 : running ? 0.014 + 0.085 * load : 0, now, 0.06);
+    },
+  };
+})();

@@ -1,5 +1,5 @@
 // Phone version of the car: same nodes/materials, fewer triangles.
-// Painted panels (where reflections show every wobble) are simplified gently, hidden/dark parts hard.
+// Start from the previous phone mesh to keep the prepared trunk and spoiler fit.
 // usage (Node 18+): npm i @gltf-transform/core@4.1.1 @gltf-transform/extensions@4.1.1 @gltf-transform/functions@4.1.1 meshoptimizer@0.22.0
 //   node tools/make_lite.mjs car.glb car_lite.glb   (then base64 it into car_c8v3_lite.js as window.CAR_GLB_B64)
 import { NodeIO } from '@gltf-transform/core';
@@ -15,19 +15,18 @@ const tris = () => doc.getRoot().listMeshes().reduce((t, m) => t + m.listPrimiti
 console.log('before tris', tris());
 await doc.transform(dequantize(), weld());
 
-const GENTLE = /^(carpaint)$/;                                  // body panels: keep reflections clean
-const KEEP = /^(glass_red_Illum|drlseg|tailbar|ledBlue|glass_lens)$/;  // lamp LEDs stay as is
-const LOOSE = /^(reflect|reflectB|glass_red)$/;                 // lamp reflectors/lens: many tiny open pieces, borders may move
-const HARD = /^(interior|leather|plastic_int|tire|plasticblack|plasticBB|carnon|black|material|grey|metal)/;
+const PAINT = /^(carpaint|glass_clear|glass_dark)$/;
+const LIGHT = /^(glass_red|glass_lens|drlseg|ledBlue|tailbar|reflect)/;
+const WHEEL = /^(rimBright|rimDark|tire|caliper)$/;
 for (const mesh of doc.getRoot().listMeshes()) {
+  if (mesh.getName() === 'P_trunk') continue;
   for (const prim of mesh.listPrimitives()) {
     const name = prim.getMaterial()?.getName() || '';
-    if (KEEP.test(name)) continue;
-    const opt = GENTLE.test(name) ? { ratio: 0.55, error: 0.0003 }
-      : LOOSE.test(name) ? { ratio: 0.3, error: 0.001, lockBorder: false }
-      : HARD.test(name) ? { ratio: 0.15, error: 0.004 }
-      : { ratio: 0.3, error: 0.0015 };
-    simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, lockBorder: true, ...opt });
+    const opt = PAINT.test(name) ? { ratio: 0.42, error: 0.0007, lockBorder: true }
+      : LIGHT.test(name) ? { ratio: 0.22, error: 0.003 }
+      : WHEEL.test(name) ? { ratio: 0.42, error: 0.002, lockBorder: true }
+      : { ratio: 0.24, error: 0.006 };
+    simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ...opt });
   }
 }
 await doc.transform(prune(), meshopt({ encoder: MeshoptEncoder, level: 'high' }));

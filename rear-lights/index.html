@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RS 7 · Rear lights</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<div id="intro"><span class="w"></span><div id="introBar"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="../model-loader.js?v=1"></script>
+<script src="../decoder.js"></script>
+<script src="../studio-light.js"></script>
+<header><strong>RS <i>7</i></strong><span>REAR LIGHTS</span><a href="https://sketchfab.com/3d-models/audi-rs7-54001647c1084605aad7525370d93bb8">3D · Pisano Industries</a><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></header>
+<main>
+<section><canvas aria-label="Задние фонари RS 7. Проведи для поворота, сведи пальцы для изменения масштаба"></canvas>
+<div id="views" role="group" aria-label="Ракурс">
+<button data-id="left">Левый</button><button data-id="rear" aria-pressed="true">Общий вид</button><button data-id="right">Правый</button>
+</div></section>
+<footer>
+<div id="styles" role="group" aria-label="Дизайн">
+<button data-id="oem">OEM Red</button><button data-id="crystal" aria-pressed="true">Black Crystal Red</button><button data-id="oled">OLED Performance</button>
+</div>
+<div id="modes" role="group" aria-label="Режим света">
+<button data-id="welcome">Приветствие</button><button data-id="running">Габариты</button><button data-id="brake">Стоп</button>
+<button data-id="left">← Левый</button><button data-id="hazard">Аварийка</button><button data-id="right">Правый →</button>
+<button data-id="reverse">Задний ход</button><button data-id="home">Coming Home</button><button data-id="off">Выкл.</button>
+</div>
+</footer>
+</main>
+<script src="lights.js"></script>
+</body></html>

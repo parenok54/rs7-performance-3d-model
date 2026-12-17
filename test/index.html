@@ -119,7 +119,7 @@
   #intro.hide { opacity:0; pointer-events:none; }
   #err { display:none; position:fixed; inset:0; z-index:30; background:var(--bg); padding:40px; text-align:center; align-items:center; justify-content:center; color:var(--mute); }
 </style>
-<link rel="stylesheet" href="test/studio.css?v=bay1">
+<link rel="stylesheet" href="test/studio.css?v=gfx1">
 </head>
 <body class="opening waiting">
 <dialog id="panorama" aria-label="360° interior view" aria-describedby="cab-help">
@@ -211,6 +211,18 @@
 </dialog>
 <dialog id="chapters" aria-label="Explore the RS 7">
   <button id="closeMenu" type="button" autofocus>Close</button>
+  <div class="sceneSettings">
+    <label>Environment<select id="environment">
+      <option value="dark">Dark Studio</option><option value="white">White Studio</option>
+      <option value="city">Night City</option><option value="sunset">Sunset</option>
+      <option value="showroom">Showroom</option>
+    </select></label>
+    <label>Graphics<select id="graphics">
+      <option value="auto">Auto</option><option value="eco">Eco</option>
+      <option value="high">High</option><option value="ultra">Ultra</option>
+    </select></label>
+    <span id="graphicsStatus" role="status"></span>
+  </div>
   <nav class="dots" id="dots" aria-label="Chapters"></nav>
   <button type="button" id="cabinMenu" class="explore" aria-haspopup="dialog">Explore cabin</button>
   <button type="button" id="partsMenu">Explore parts</button>
@@ -369,25 +381,27 @@ if (!window.THREE || !THREE.GLTFLoader || !window.MeshoptDecoder ||
 const T = THREE, PI = Math.PI;
 const canvas = document.getElementById('gl');
 // ---------- Quality tier ----------
-// phones/tablets: lighter model, no real-time shadows, lower render scale
-// desktops/laptops: full model, supersampling on low-DPI screens, 4K shadows, smoother procedural parts
-// ?q=low / ?q=high forces a tier (for testing)
+// Do not fetch desktop modules on handhelds, even with an old high-quality link.
 const qArg = new URLSearchParams(location.search).get('q');
-const touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches;
-const MOBILE = qArg === 'low' || (qArg !== 'high' && (touch || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)));
-const Q = MOBILE
-  ? { model: 'car_c8v3_lite.js?v=lite-4', shadows: false, shadowMap: 0, prMax: Math.min(devicePixelRatio, 1.8), prMin: 0.95, seg: 1 }
-  : { model: 'car_c8v3.js?v=c8-4', shadows: true, shadowMap: 4096, prMax: Math.min(Math.max(devicePixelRatio, 1.5), 2), prMin: Math.min(devicePixelRatio, 1), seg: 2 };
-const renderScaleLimit = () => MOBILE ? Math.min(Q.prMax, Math.sqrt(1050000 / (canvas.clientWidth * canvas.clientHeight))) : Q.prMax;
+const touch = matchMedia('(pointer: coarse)').matches;
+const MOBILE = touch || navigator.userAgentData?.mobile ||
+  /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+  (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+const light = MOBILE || qArg === 'low';
+const Q = light
+  ? { model:'car_c8v3_lite.js?v=lite-4', shadows:false, shadowMap:0, prMax:Math.min(devicePixelRatio,1.6),prMin:.85,seg:1 }
+  : { model:'car_c8v3.js?v=c8-4', shadows:true, shadowMap:2048, prMax:Math.min(Math.max(devicePixelRatio,1.15),1.6),prMin:.8,seg:2 };
+const renderScaleLimit = () => Math.min(Q.prMax,Math.sqrt((light ? 850000 : 3100000) /
+  Math.max(1,canvas.clientWidth*canvas.clientHeight)));
 let renderer;
-try { renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { document.getElementById('err').style.display = 'flex'; return; }
+try { renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: light ? 'default' : 'high-performance' }); } catch (e) { document.getElementById('err').style.display = 'flex'; return; }
 let pr = renderScaleLimit();
 renderer.setPixelRatio(pr);
 renderer.outputEncoding = T.sRGBEncoding;
 renderer.toneMapping = T.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0;
 renderer.shadowMap.enabled = Q.shadows;
-renderer.shadowMap.type = T.PCFShadowMap;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
 // desktop: round parts (cylinders, spheres, tori, discs) get twice the segments, so close-ups stay smooth
 if (Q.seg !== 1) {
   const s = n => Math.max(3, Math.round((n || 8) * Q.seg));
@@ -450,7 +464,8 @@ const lacquerMap = lacquerLighting();
 pmrem.dispose();
 
 // ---------- Lights ----------
-scene.add(new T.HemisphereLight(0xd5dee9, 0x171819, 0.49));
+const fill = new T.HemisphereLight(0xd5dee9, 0x171819, .49);
+scene.add(fill);
 const key = new T.DirectionalLight(0xfff8f0, 0.95);
 key.position.set(4, 9, 5); key.castShadow = Q.shadows;
 if (Q.shadows) {
@@ -468,13 +483,35 @@ rim2.position.set(7, 2.5, -5); scene.add(rim2);
 
 // ---------- Materials ----------
 const paint = new T.MeshPhysicalMaterial({
-  color: 0x020203, metalness: 0.51, roughness: 0.29,
-  clearcoat: 1, clearcoatRoughness: 0.09, envMap: lacquerMap, envMapIntensity: 1.48,
+  color: 0x050609, metalness: 0.62, roughness: 0.235,
+  clearcoat: 1, clearcoatRoughness: 0.065, envMap: lacquerMap, envMapIntensity: 1.57,
 });
+// Clearcoat already provides dielectric Fresnel. Tint grazing reflections
+// slightly and resolve fine metallic grain only on desktop close-ups.
+paint.onBeforeCompile = shader => {
+  const flakes = light ? '' : `
+    vec3 cell = floor(paintPoint * 720.);
+    float grain = fract(52.982 * fract(dot(cell,vec3(.06711,.00584,.0247))));
+    float closeUp = 1. - smoothstep(.48,1.65,length(vViewPosition));
+    outgoingLight += closeUp * smoothstep(.935,1.,grain) * .022 *
+      (reflectedLight.directSpecular + reflectedLight.indirectSpecular);
+  `;
+  if (!light) {
+    shader.vertexShader = 'varying vec3 paintPoint;\n' + shader.vertexShader.replace(
+      '#include <project_vertex>', '#include <project_vertex>\npaintPoint = transformed * vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),length(modelMatrix[2].xyz));');
+    shader.fragmentShader = 'varying vec3 paintPoint;\n' + shader.fragmentShader;
+  }
+  shader.fragmentShader = shader.fragmentShader.replace('#include <tonemapping_fragment>', `
+    float edge = 1. - clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+    outgoingLight *= mix(vec3(.94,.95,.98),vec3(1.02,1.06,1.12),edge*edge);
+    ${flakes}
+    gl_FragColor.rgb = outgoingLight;
+    #include <tonemapping_fragment>`);
+};
 const glass = new T.MeshPhysicalMaterial({ color: 0x0c1018, metalness: 1.0, roughness: 0.05, clearcoat: 1, envMapIntensity: 1.7, side: T.DoubleSide });
 const gloss = new T.MeshPhysicalMaterial({ color: 0x060709, metalness: 0.5, roughness: 0.18, clearcoat: 0.8, envMapIntensity: 1.2 });
-const rubber = new T.MeshStandardMaterial({ color: 0x08090b, roughness: 0.93, envMapIntensity: 0.46, side: T.DoubleSide });
-const rimMat = new T.MeshStandardMaterial({ color: 0x090a0c, metalness: 0.8, roughness: 0.34, envMapIntensity: 0.70, side: T.DoubleSide });
+const rubber = new T.MeshStandardMaterial({ color: 0x08090b, roughness: 0.83, envMapIntensity: 0.39, side: T.DoubleSide });
+const rimMat = new T.MeshStandardMaterial({ color: 0x090a0c, metalness: 0.8, roughness: 0.265, envMapIntensity: 0.88, side: T.DoubleSide });
 const rimFace = new T.MeshStandardMaterial({ color: 0x22252a, metalness: 0.83, roughness: 0.29, envMapIntensity: 0.75, side: T.DoubleSide });
 const discMat = new T.MeshStandardMaterial({ color: 0x050506, metalness: 0.42, roughness: 0.63, envMapIntensity: 0.32 });
 const caliperMat = new T.MeshPhysicalMaterial({ color: 0xa30406, metalness: 0.12, roughness: 0.39, clearcoat: 0.62, clearcoatRoughness: 0.14 });
@@ -744,7 +781,7 @@ const carbon = (() => {
   map.encoding = T.sRGBEncoding;
   map.wrapS = map.wrapT = T.RepeatWrapping;
   map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-  return new T.MeshPhysicalMaterial({ map, roughness: 0.38, metalness: 0.31, clearcoat: 0.7,
+  return new T.MeshPhysicalMaterial({ map, bumpMap: light ? null : map, bumpScale: .00023, roughness: 0.32, metalness: 0.31, clearcoat: 0.7,
     clearcoatRoughness: 0.19, envMapIntensity: 0.62 });
 })();
 
@@ -1863,7 +1900,7 @@ function poseSpoiler(extension) {
 // ---------- Floor ----------
 // The curved studio wall has a diffuse haze above a recessed red light strip.
 const wallCanvas = document.createElement('canvas');
-wallCanvas.width = 16;
+wallCanvas.width = light ? 512 : 1024;
 wallCanvas.height = 1024;
 const wallCtx = wallCanvas.getContext('2d');
 const wash = wallCtx.createLinearGradient(0, 0, 0, 1024);
@@ -1872,7 +1909,7 @@ for (const [level, color] of [
   [0.975, '#696f79'], [0.99, '#90939b'], [1, '#2b2d30'],
 ]) wash.addColorStop(level, color);
 wallCtx.fillStyle = wash;
-wallCtx.fillRect(0, 0, 16, 1024);
+wallCtx.fillRect(0, 0, wallCanvas.width, 1024);
 const wallMap = new T.CanvasTexture(wallCanvas);
 wallMap.encoding = T.sRGBEncoding;
 const backdrop = new T.Mesh(new T.CylinderGeometry(16, 16, 10, 96, 1, true),
@@ -1922,6 +1959,7 @@ for (const side of [-1, 1]) {
   reflectedCar.add(front, rear);
 }
 const reflection = new T.WebGLRenderTarget(1, 1);
+const horizon = { value:new T.Color(0x300407) };
 const reflectionAmount = { value: 0 };
 const lastMirrorView = new T.Matrix4();
 let lastMirrorAngle = NaN, lastMirrorAspect = 0;
@@ -1931,11 +1969,12 @@ const floor = new T.Mesh(new T.CircleGeometry(17, 96), new T.MeshStandardMateria
 floor.material.onBeforeCompile = shader => {
   shader.uniforms.mirrorMap = { value: reflection.texture };
   shader.uniforms.mirrorAmount = reflectionAmount;
+  shader.uniforms.horizon = horizon;
   shader.vertexShader = 'varying vec4 screenCoord; varying vec2 stagePos;\n' +
     shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
       screenCoord = gl_Position;
       stagePos = position.xy;`);
-  shader.fragmentShader = 'uniform sampler2D mirrorMap; uniform float mirrorAmount; varying vec4 screenCoord; varying vec2 stagePos;\n' +
+  shader.fragmentShader = 'uniform vec3 horizon; uniform sampler2D mirrorMap; uniform float mirrorAmount; varying vec4 screenCoord; varying vec2 stagePos;\n' +
     shader.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `
       vec2 uvMirror = screenCoord.xy / screenCoord.w * 0.5 + 0.5;
       vec2 blur = vec2(0.004, 0.007);
@@ -1947,7 +1986,7 @@ floor.material.onBeforeCompile = shader => {
       float fade = (1.0 - smoothstep(2.0, 5.8, radius)) * mirrorAmount;
       outgoingLight *= 0.44 * (1.0 - 0.48 * fade * reflected.a);
       outgoingLight += reflected.rgb * fade * 0.075;
-      outgoingLight += vec3(0.033, 0.001, 0.002) * smoothstep(5.0, 16.0, radius);
+      outgoingLight += horizon * smoothstep(5.0, 16.0, radius);
       gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
 };
 floor.rotation.x = -PI / 2;
@@ -1964,7 +2003,19 @@ mistGradient.addColorStop(1, 'rgba(190,205,220,0)');
 mistCtx.fillStyle = mistGradient;
 mistCtx.fillRect(0, 0, 64, 64);
 const mistMap = new T.CanvasTexture(mistCanvas);
-const vapor = Array.from({ length: MOBILE ? 12 : 20 }, () => {
+// Small additive sprites reuse the existing gradient on phones. No extra
+// framebuffer, scene draw or screen-space blur is needed.
+const lampHalos = light ? [-1,1].flatMap(side => [true,false].map(front => {
+  const sprite=new T.Sprite(new T.SpriteMaterial({
+    map:mistMap,color:front?0xe2f1ff:0xff0b12,blending:T.AdditiveBlending,
+    depthWrite:false,transparent:true,toneMapped:false
+  }));
+  sprite.position.set(front?2.29:-2.396,front ? .727:.82,side*(front ? .654:.664));
+  sprite.scale.set(front ? .39:.51,front ? .16:.12,1);
+  car.add(sprite);
+  return {sprite,front};
+})) : [];
+const vapor = Array.from({ length: light ? 10 : 20 }, () => {
   const puff = new T.Sprite(new T.SpriteMaterial({ map: mistMap, transparent: true, depthWrite: false }));
   car.add(puff);
   return puff;
@@ -1991,7 +2042,8 @@ const shadeEllipse = (x, y, rx, ry, strength) => {
   shade.addColorStop(1, 'rgba(0,0,0,0)');
   sx.fillStyle = shade; sx.fillRect(-1, -1, 2, 2); sx.restore();
 };
-shadeEllipse(131, 128, 124, 117, 0.72);
+shadeEllipse(131,128,124,117,.79);
+shadeEllipse(131,128,99,65,.42);
 [68, 194].forEach(x => [48, 208].forEach(y => shadeEllipse(x, y, 22, 27, 0.86)));
 const contact = new T.Mesh(new T.PlaneGeometry(6.1, 2.55), new T.MeshBasicMaterial({ map: new T.CanvasTexture(sc), transparent: true, depthWrite: false }));
 contact.rotation.x = -PI / 2; contact.position.y = 0.006; car.add(contact);
@@ -2355,7 +2407,7 @@ function resize() {
   if (pr > limit) { pr = limit; renderer.setPixelRatio(pr); }
   renderer.setSize(width, height, false);
   camera.aspect = width / height;
-  const longEdge = MOBILE ? 320 : 512;
+  const longEdge = light ? 256 : 512;
   reflection.setSize(Math.round(longEdge * Math.min(1, camera.aspect)),
     Math.round(longEdge * Math.min(1, 1 / camera.aspect)));
   // Hold the horizontal framing steady when the browser toolbar retracts.
@@ -2376,6 +2428,133 @@ let ready = 0;
 let ignitionAt = null, muted = true, previousSpeed = 0;
 const sndBtn = document.getElementById('sndBtn');
 const mixer = document.getElementById('mixer');
+// Lighting changes reuse the same wall texture. Keep one alternate PMREM at a time.
+const environment = document.getElementById('environment');
+const graphics = document.getElementById('graphics');
+const statusLine = document.getElementById('graphicsStatus');
+function remember(name,value) {
+  try { localStorage.setItem('rs7.test.'+name,value); } catch {}
+}
+function restore(select) {
+  try {
+    const value = localStorage.getItem('rs7.test.'+select.id);
+    if ([...select.options].some(o=>o.value===value)) select.value=value;
+  } catch {}
+}
+let accentPower=1.15, customMap=null;
+const sets = {
+  // sky, middle, horizon, key light, edge light, floor, fill
+  dark: ['#05060a','#0c1019','#696f79',0xfff8f0,0xff1425,0x030405,.49],
+  white: ['#697684','#acb7c4','#edf2f8',0xffffff,0xbaceef,0x717984,.79],
+  city: ['#02030c','#101632','#213656',0xa6c9ff,0xff196c,0x030612,.33],
+  sunset: ['#16122e','#76405a','#ff9960',0xffc197,0xff6428,0x23151a,.46],
+  showroom: ['#191b1f','#424853','#a6a39b',0xffedd5,0xffdaad,0x343436,.62]
+};
+function setEnvironment() {
+  const mode=environment.value, dark=mode==='dark';
+  document.body.dataset.studio=mode;
+  const [top,mid,base,main,accent,ground,strength]=sets[mode];
+  const width=wallCanvas.width;
+  const gradient=wallCtx.createLinearGradient(0,0,0,1024);
+  gradient.addColorStop(0,top);
+  gradient.addColorStop(.57,mid);
+  gradient.addColorStop(.98,base);
+  gradient.addColorStop(1,mid);
+  wallCtx.fillStyle=dark?wash:gradient;
+  wallCtx.fillRect(0,0,width,1024);
+  if(mode==='city') {
+    for(let i=0;i<88;i++) {
+      const x=i*width/88, h=105+Math.floor(285*(.5+.5*Math.sin(i*73.47)));
+      wallCtx.fillStyle=i%3?'#090e20':'#12192a';
+      wallCtx.fillRect(x,1024-h,width/88+1,h);
+      for(let j=0;j<h-28;j+=23) {
+        if(Math.sin(i*52+j)<.3) continue;
+        wallCtx.fillStyle=['#8bafea','#5074ac','#ff976b'][i%3];
+        wallCtx.fillRect(x+1,1040-h+j,width/190,7);
+      }
+    }
+  } else if(mode==='showroom') {
+    for(let i=0;i<32;i++) {
+      wallCtx.fillStyle=i%4?'#31353c':'#f6f3ec';
+      wallCtx.fillRect(i*width/32,120,width/240,904);
+    }
+  }
+  wallMap.needsUpdate=true;
+  key.color.setHex(main); fill.intensity=strength;
+  redRim.color.setHex(accent); accentPower=dark?1.15:1.55;
+  rim.color.setHex(dark?0xc1cce2:accent);
+  floor.material.color.setHex(ground);
+  if (dark) horizon.value.setRGB(.039,.001,.002);
+  else horizon.value.setHex(accent).multiplyScalar(.045);
+  scene.fog.color.set(dark?BG:mid);
+  const old=customMap;
+  customMap=null;
+  if(!dark) {
+    const panorama=document.createElement('canvas');
+    panorama.width=light?512:1024; panorama.height=panorama.width/2;
+    const ctx=panorama.getContext('2d');
+    ctx.scale(panorama.width/1024,panorama.height/512);
+    ctx.fillStyle='#08090c';ctx.fillRect(0,0,1024,512);
+    ctx.globalAlpha=mode==='white' ? .28 : .76;
+    ctx.drawImage(wallCanvas,0,0,1024,260);
+    ctx.globalAlpha=1;
+    for(const x of [48,560]) {
+      ctx.fillStyle=base;ctx.fillRect(x,152,387,44);
+      ctx.fillStyle='#ffffff';ctx.fillRect(x,184,387,13);
+      ctx.fillRect(x+55,98,277,10);
+    }
+    const texture=new T.CanvasTexture(panorama);
+    const generator=new T.PMREMGenerator(renderer);
+    customMap=generator.fromEquirectangular(texture);
+    generator.dispose();texture.dispose();
+  }
+  paint.envMap=customMap?.texture || lacquerMap;
+  paint.envMapIntensity=dark?1.57:mode==='white' ? .91 : 1.3;
+  old?.dispose();
+}
+restore(environment);
+setEnvironment();
+environment.onchange=()=>{setEnvironment();remember(environment.id,environment.value);menu.close();};
+
+let effects=null, loadingFX=false, activeQuality='eco', slow=0, fast=0;
+const canEnhance=!light && renderer.capabilities.isWebGL2;
+function selectQuality(value) {
+  slow=fast=0;
+  activeQuality=effects?value:'eco';
+  renderer.shadowMap.enabled=Q.shadows && activeQuality!=='eco';
+  statusLine.textContent=light?(MOBILE?'Mobile · lightweight rendering':'Eco · lightweight rendering'):
+    !canEnhance?'Eco · WebGL 2 unavailable':loadingFX?'Loading effects…':
+    ({eco:'Eco · native rendering',high:'High · SMAA, bloom and shadows',ultra:'Ultra · reflections and lens blur'})[activeQuality];
+}
+async function applyQuality() {
+  if (!canEnhance || graphics.value==='eco') {selectQuality('eco');return;}
+  if (!effects) {
+    if (loadingFX) return;
+    loadingFX=true;selectQuality('eco');
+    try {
+      const fx=await import('./test/desktop-fx.js?v=1');
+      effects=fx.createEffects(renderer,camera);
+    } catch(error) {
+      console.warn('Desktop effects unavailable',error);
+      graphics.value='eco';
+    } finally {loadingFX=false;}
+  }
+  selectQuality(graphics.value==='auto'?'high':graphics.value);
+}
+if (!canEnhance) {
+  graphics.innerHTML='<option value="eco">'+(MOBILE?'Mobile':'Eco')+'</option>';
+  graphics.disabled=true;
+} else restore(graphics);
+graphics.onchange=()=>{remember(graphics.id,graphics.value);applyQuality();};
+applyQuality();
+function tuneGraphics(fps) {
+  if (!effects || graphics.value!=='auto') return;
+  slow=fps<39?slow+1:0;
+  fast=fps>56?fast+1:0;
+  if(slow>=2 && activeQuality!=='eco') selectQuality(activeQuality==='ultra'?'high':'eco');
+  else if(fast>=8 && activeQuality!=='ultra') selectQuality(activeQuality==='eco'?'high':'ultra');
+}
+
 const mixBtn = document.getElementById('mixBtn');
 const mixMute = document.getElementById('mixMute');
 const mixKey = 'rs7.test.mix.v1';
@@ -2481,12 +2660,13 @@ const clock = new T.Clock(), v = new T.Vector3();
 // measures real fps once a second; slow GPU -> render scale steps down by 0.25, plenty of headroom -> back up
 let fAcc = 0, fN = 0, calm = 0, drops = 0;
 function adapt(raw) {
-  if (!ready || document.hidden || raw > 0.25) return;
+  if (!ready || document.hidden || raw > 1) return;
   fAcc += raw; fN++;
   if (fAcc < 1) return;
   const fps = fN / fAcc; fAcc = 0; fN = 0;
   const limit = renderScaleLimit(), minimum = Math.min(Q.prMin, limit);
-  if (fps < (MOBILE ? 30 : 45)) {
+  tuneGraphics(fps);
+  if (fps < (light ? 32 : 45)) {
     calm = 0;
     if (pr > minimum) { pr = Math.max(minimum, pr - 0.2); renderer.setPixelRatio(pr); drops++; }
   } else if (fps > (MOBILE ? 48 : 57) && pr < limit && (MOBILE || drops < 2) && ++calm >= 4) {
@@ -2533,13 +2713,13 @@ function frame(now) {
   if (panorama.open) { resize(); drawPanorama(); return; }
   const max = Math.max(1, story.offsetHeight - innerHeight);
   const target = T.MathUtils.clamp(scrollY / max, 0, 1);
-  const staticView = MOBILE && wake === 1 && !down && Math.abs(target - cur) < 0.001 &&
+  const staticView = light && wake === 1 && !down && Math.abs(target - cur) < 0.001 &&
     (cur < 0.55 || cur > 0.74) && cur < 0.9;
   if (staticView && now - lastRender < 32) return;
   resize();
   lastRender = now;
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05), t = clock.elapsedTime;
-  if (!staticView) adapt(raw);
+  if (!staticView || raw > .048) adapt(raw);
   cur += (target - cur) * Math.min(1, dt * 4.5);
   const viewing = details.open;
   const p = viewing ? 0 : cur;
@@ -2609,7 +2789,11 @@ function frame(now) {
   beamPhase.value = 1.08 * (lighting ? lamp : ss(1.47,1.95,sinceStart));
   drl.emissiveIntensity = 2.4 * lamp;
   tailMat.emissiveIntensity = 0.95 * tail;
-  beams.forEach(b => b.intensity = 3.8 * lamp);
+  beams.forEach(b => b.intensity = 4.25 * lamp);
+  for(const {sprite,front} of lampHalos) {
+    sprite.material.opacity=front ? .24*lamp:.18*tail;
+    sprite.visible=ex<.01 && !inspection && !viewing && sprite.material.opacity>0;
+  }
   drlStrip.emissiveIntensity = 2.4 * (lighting ? matrixPhase.value : lamp); lensGlow.emissiveIntensity = 0.48 * lamp;
   tailLens.emissiveIntensity = 0.18 * tail; tailSeg.emissiveIntensity = 0.63 * tail;
   tailBar.scale.z = Math.max(0.001, ss(0.5, 0.9, wake));
@@ -2665,9 +2849,10 @@ function frame(now) {
   sGeo.attributes.position.needsUpdate = true;
   sMat.opacity = tun * 0.9; streaks.visible = tun > 0.01;
   updateVapor(sinceStart, ex);
-  redRim.intensity = 1.15 * w * (1 - ex);
+  redRim.intensity = accentPower * w * (1 - ex);
   reflectionAmount.value = (1 - ss(0, 0.3, ex)) * reveal;
   contact.material.opacity = (inspection ? 0 : 1 - 0.62 * ex);
+  ring.visible = ring2.visible = fin > .001;
   ringMat.opacity = fin * 0.24;
   ring2Mat.opacity = fin * 0.10;
   scene.fog.near = 12 - tun * 6; scene.fog.far = 38 - tun * 16;
@@ -2768,11 +2953,15 @@ function frame(now) {
     renderer.render(reflectionScene, camera);
     renderer.setRenderTarget(null);
   }
-  renderOpening(reveal);
+  if (effects && activeQuality !== 'eco' && reveal >= 1) {
+    const detail = (viewing && (part !== 'body' || engineView)) || !!inspection;
+    effects(() => renderOpening(reveal),activeQuality === 'ultra',camera.position.distanceTo(cL),
+      detail,reflectionAmount.value);
+  } else renderOpening(reveal);
 }
 // Keep the intro opaque until the actual model has rendered its first frame.
 loadRS7([
-  {url: Q.model, bytes: MOBILE ? 6305394 : 9664126, wrapped: true},
+  {url: Q.model, bytes: light ? 6305394 : 9664126, wrapped: true},
   {url: "abt/cabin.glb?v=1", bytes: 1383560}
 ]).then(async ([body, cabin]) => {
   onModel(body, cabin.scene);

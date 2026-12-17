@@ -119,7 +119,7 @@
   #intro.hide { opacity:0; pointer-events:none; }
   #err { display:none; position:fixed; inset:0; z-index:30; background:var(--bg); padding:40px; text-align:center; align-items:center; justify-content:center; color:var(--mute); }
 </style>
-<link rel="stylesheet" href="test/studio.css?v=gfx1">
+<link rel="stylesheet" href="test/studio.css?v=optic1">
 </head>
 <body class="opening waiting">
 <dialog id="panorama" aria-label="360° interior view" aria-describedby="cab-help">
@@ -183,7 +183,14 @@
   <div id="partDrag" aria-hidden="true"></div>
   <div class="partControls">
     <div data-panel="lamp">
-      <p>Matrix LED</p>
+      <div class="opticTools">
+        <select aria-label="Headlight finish" id="opticStyle">
+          <option value="black">Black Crystal</option>
+          <option value="ice">Ice Blue</option>
+          <option value="titanium">Titanium</option>
+        </select>
+        <a href="test/optics/">Compare ↗</a>
+      </div>
       <div class="lightModes">
         <button data-mode="off">Off</button><button data-mode="running">DRL</button>
         <button data-mode="beam" aria-pressed="true">Beam</button><button data-mode="signal">Signal</button>
@@ -538,7 +545,7 @@ const tailLens = new T.MeshPhysicalMaterial({ color: 0x240204, emissive: 0x55030
 const tailSeg = new T.MeshStandardMaterial({ color: 0x2a0003, emissive: 0xff0300, emissiveIntensity: 0, roughness: 0.5 });
 // dark chrome reflector behind the LEDs
 const lampHousing = new T.MeshStandardMaterial({ color: 0x1b1d22, metalness: 1, roughness: 0.22, envMapIntensity: 1.1 });
-const drlStrip = new T.MeshStandardMaterial({ color: 0xb0b7c0, roughness: 0.38, emissive: 0xeef4ff, emissiveIntensity: 0 });
+const drlStrip = new T.MeshStandardMaterial({ color: 0x0b1018, roughness: 0.23, metalness:.78, envMap:lacquerMap, envMapIntensity:.45, emissive: 0xeef4ff, emissiveIntensity: 0 });
 const lensGlow = new T.MeshPhysicalMaterial({ color: 0x070e18, emissive: 0xdbe6ff, emissiveIntensity: 0, metalness: 0.1, roughness: 0.12, clearcoat: 0.9, clearcoatRoughness: 0.07 });
 const metal = new T.MeshStandardMaterial({ color: 0x9ca2ad, metalness: 0.85, roughness: 0.32, envMapIntensity: 1.2 });
 const copper = new T.MeshStandardMaterial({ color: 0xb87344, metalness: 0.9, roughness: 0.3 });
@@ -815,6 +822,76 @@ function applyCarbon(o) {
 }
 
 // ABT projector optics transferred to the original RS 7 share the same lens geometry.
+// Shared uniforms switch both headlamps without loading another car.
+const opticSelect = document.getElementById('opticStyle');
+const styles = {
+  black: {trim:0x14181f, shell:0x050608, tint:0xa0bade, led:0xdceaff, strength:.42},
+  ice: {trim:0x122d46, shell:0x050c18, tint:0x319dff, led:0x78ccff, strength:.86},
+  titanium: {trim:0x64554a, shell:0x181510, tint:0xffbf77, led:0xffecd1, strength:.72}
+};
+const opticTint = {value:new T.Color()};
+const opticPower = {value:0};
+const opticBezel = new T.MeshStandardMaterial({metalness:.94,roughness:.19,envMap:lacquerMap});
+const opticShell = new T.MeshStandardMaterial({metalness:.87,roughness:.275,envMap:lacquerMap,envMapIntensity:.42});
+const opticGlass = new T.MeshPhysicalMaterial({
+  color:0x050812,transparent:true,opacity:.085,roughness:.06,metalness:.05,
+  clearcoat:1,clearcoatRoughness:.08,depthWrite:false,envMap:lacquerMap,envMapIntensity:.68
+});
+function applyOptics(name) {
+  const s=styles[name];
+  opticSelect.value=name;
+  opticTint.value.setHex(s.tint).convertSRGBToLinear();
+  opticPower.value=s.strength;
+  opticBezel.color.setHex(s.trim).convertSRGBToLinear();
+  opticBezel.envMapIntensity=.85+s.strength;
+  opticShell.color.setHex(s.shell).convertSRGBToLinear();
+  drlStrip.emissive.setHex(s.led).convertSRGBToLinear();
+}
+const requestedOptic = new URLSearchParams(location.search).get('optic');
+let initialOptic='black';
+try { initialOptic=localStorage.getItem('rs7.test.optic') || 'black'; } catch {}
+applyOptics(Object.hasOwn(styles,requestedOptic) ? requestedOptic :
+  Object.hasOwn(styles,initialOptic) ? initialOptic : 'black');
+opticSelect.onchange=()=>{
+  applyOptics(opticSelect.value);
+  remember('optic',opticSelect.value);
+  const url=new URL(location.href);
+  url.searchParams.set('optic',opticSelect.value);
+  history.replaceState(null,'',url);
+};
+function opticsShader(shader) {
+  shader.uniforms.opticTint=opticTint;
+  shader.uniforms.opticPower=opticPower;
+  shader.fragmentShader='uniform vec3 opticTint; uniform float opticPower;\n'+shader.fragmentShader;
+}
+opticGlass.onBeforeCompile=shader=>{
+  opticsShader(shader);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <tonemapping_fragment>',`
+    vec3 eye = normalize(vViewPosition);
+    vec3 ray = reflect(-eye,normal);
+    float grazing = pow(1.-abs(dot(normal,eye)),3.);
+    float panel = 1.-smoothstep(.0,.11,abs(ray.y+.29*ray.x-.26));
+    float glint = 1.-smoothstep(.0,.018,abs(ray.y+.29*ray.x-.32));
+    gl_FragColor.rgb = min(outgoingLight,vec3(.42)) + opticTint * (.16*panel+.48*glint+.36*grazing);
+    gl_FragColor.a = .045+.36*grazing+.11*panel+.18*glint;
+    #include <tonemapping_fragment>`);
+};
+opticShell.onBeforeCompile=shader=>{
+  opticsShader(shader);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <tonemapping_fragment>',`
+    float edge=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+    gl_FragColor.rgb = min(outgoingLight*.31,vec3(.09)) + opticTint*opticPower*(.0015+.058*edge);
+    #include <tonemapping_fragment>`);
+};
+opticBezel.onBeforeCompile=shader=>{
+  opticsShader(shader);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <tonemapping_fragment>',`
+    vec3 ray=reflect(-normalize(vViewPosition),normal);
+    float band=1.-smoothstep(.0,.15,abs(ray.y+.24*ray.x-.18));
+    float line=1.-smoothstep(.0,.035,abs(ray.y+.24*ray.x-.25));
+    gl_FragColor.rgb=min(outgoingLight*.5,vec3(.33))+opticTint*opticPower*(.016+.29*band+.48*line);
+    #include <tonemapping_fragment>`);
+};
 const beamPhase = {value:0};
 function installProjectors(o, side) {
   const pos = o.geometry.attributes.position;
@@ -832,24 +909,29 @@ function installProjectors(o, side) {
     shader.uniforms.beamPhase = beamPhase;
     shader.vertexShader = 'attribute vec2 lampUV; varying vec2 vLamp;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLamp = lampUV;');
+    opticsShader(shader);
     shader.fragmentShader = 'uniform float beamPhase; varying vec2 vLamp;\n' +
-      shader.fragmentShader.replace('#include <emissivemap_fragment>', `
-        float cell = floor(min(vLamp.x,.999)*12.0)/12.0;
-
-    // Two upper projectors and a lower bank of recessed reflectors.
-    vec2 p = vec2(vLamp.x, vLamp.y * .376);
-    vec2 a = (p - vec2(.468,.288)) / vec2(.053,.046);
-    vec2 b = (p - vec2(.747,.326)) / vec2(.057,.046);
-    float r = min(length(a), length(b));
-    float core = 1.0 - smoothstep(.12, .87, r);
-    float rim = 1.0 - smoothstep(.04,.16, abs(r - .88));
-    float lower = 1.0 - smoothstep(.018,.065,abs(p.y - .073 - p.x*.044));
-    float facing = max(0.0, dot(normal, normalize(vViewPosition)));
-    float power = smoothstep(cell, cell + .14, beamPhase);
-    vec3 lens = vec3(.024,.053,.096) + vec3(.18,.42,.85) * rim;
-    vec3 light = vec3(.78,.91,1.0) * (3.8*core + .78*lower) * facing;
-    totalEmissiveRadiance = power * (lens + light);
-  `);
+      shader.fragmentShader.replace('#include <tonemapping_fragment>', `
+        // Centres in the lens mesh's local 287 x 108 mm plane.
+        vec2 p=vLamp*vec2(287.,108.);
+        vec2 a=(p-vec2(144.,82.))/vec2(25.,14.);
+        vec2 b=(p-vec2(223.,93.))/vec2(24.,14.);
+        vec2 uv=length(a)<length(b)?a:b;
+        if(p.y<60.) {
+          float x=p.x<67.?34.:p.x<101.?86.:p.x<142.?116.:p.x<222.?185.:261.;
+          uv=(p-vec2(x,18.+x*.042))/vec2(x>142.?27.:17.,16.);
+        }
+        float r=length(uv);
+        float on=smoothstep(.0,.22,beamPhase-vLamp.x*.84);
+        float ring=1.-smoothstep(.018,.074,abs(r-.87));
+        float inner=1.-smoothstep(.012,.048,abs(r-.67));
+        float arc=1.-smoothstep(.0,.23,length((uv-vec2(-.22,.43))*vec2(.45,1.)));
+        float core=1.-smoothstep(.09,.71,r);
+        float light=exp(-r*r*2.9);
+        vec3 enamel=opticTint*(.012+ring*opticPower*.54+inner*.09+arc*.32);
+        gl_FragColor.rgb=min(outgoingLight*.12,vec3(.04))+enamel+
+          on*(opticTint*(light*1.55+.24*ring)+vec3(2.9*core*core));
+        #include <tonemapping_fragment>`);
   };
 }
 const signalPhase = { value: -1 };
@@ -876,7 +958,7 @@ function installLampSweep(o, front, side) {
       shader.fragmentShader.replace('#include <emissivemap_fragment>', `
         #include <emissivemap_fragment>
         float segment = floor(min(vLamp, 0.999) * 12.0) / 12.0;
-        ${front ? 'totalEmissiveRadiance *= smoothstep(segment, segment + 0.08, matrixPhase);' : ''}
+        ${front ? 'totalEmissiveRadiance *= smoothstep(segment, segment + 0.08, matrixPhase) * (.19 + .81 * pow(abs(dot(normal,normalize(vViewPosition))),3.));' : ''}
         if (signalPhase >= 0.0) {
           totalEmissiveRadiance = vec3(2.6, 0.32, 0.003) * smoothstep(segment, segment + 0.06, signalPhase);
           diffuseColor.rgb *= 0.15;
@@ -1555,7 +1637,11 @@ function onModel(gltf, donor) {
       if (materialName === 'chrome') o.material = blackChrome;
       if (['plasticBB', 'plasticGlossy', 'metal_dark', 'black'].includes(materialName)) o.material = grille;
     }
-    if (/^P_headlight/.test(key) && materialName === 'metal_dark') o.material = lampHousing;
+    if (/^P_headlight/.test(key)) {
+      if (materialName === 'metal_dark') o.material = opticBezel;
+      if (materialName === 'plasticblack') o.material = opticShell;
+      if (materialName === 'glass_clear') o.material = opticGlass;
+    }
     if (/^P_headlight/.test(key) && materialName === 'ledBlue') installProjectors(o, key.endsWith('L') ? -1 : 1);
     if (/^P_headlight/.test(key) && materialName === 'drlseg') installLampSweep(o, true, key.endsWith('L') ? -1 : 1);
     if (/^P_taillight/.test(key) && materialName === 'glass_orange') {

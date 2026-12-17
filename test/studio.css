@@ -193,3 +193,7 @@ body[data-studio=white] .sec h1{background:none;color:#11141a;text-shadow:none}
 body[data-studio=white] .edition,body[data-studio=white] .scrollcue{color:#11141a;text-shadow:none}
 body[data-studio=white] #partsStart{background:#0a0b10de}
 body[data-studio=white] .label{background:#07080cbb;border-radius:4px;padding-inline:5px}
+.opticTools{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.opticTools select,.opticTools a{font:500 13px Montserrat,sans-serif;color:#fff;background:#080a0ede;min-height:44px;padding:0 12px}
+.opticTools select{color-scheme:dark;border:1px solid #fff4}
+.opticTools a{display:flex;align-items:center;text-decoration:none}

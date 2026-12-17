@@ -197,3 +197,20 @@ body[data-studio=white] .label{background:#07080cbb;border-radius:4px;padding-in
 .opticTools select,.opticTools a{font:500 13px Montserrat,sans-serif;color:#fff;background:#080a0ede;min-height:44px;padding:0 12px}
 .opticTools select{color-scheme:dark;border:1px solid #fff4}
 .opticTools a{display:flex;align-items:center;text-decoration:none}
+
+#details .rearModes{display:grid;grid-template-columns:repeat(3,1fr);margin-top:6px}
+#details .rearViews button[aria-pressed=true]{background:white;color:#101115}
+@media(max-width:720px){
+  #details .partTabs{width:97%;gap:0}
+  #details .partTabs button{font-size:clamp(11px,3.35vw,16px);padding:0 2px}
+  #details .rearModes button{font-size:clamp(10px,3vw,13px)}
+}
+@media(max-height:540px) and (orientation:landscape){
+  #details .partTabs{align-self:flex-start;width:78%;gap:0}
+  #details .partTabs button{font-size:clamp(10px,2vw,16px);padding:0 2px}
+  #details:has([data-panel=rear]:not([hidden])) .partControls{width:96%}
+  #details .rearModes{grid-template-columns:repeat(9,1fr);margin-top:1px}
+  #details .rearModes button{font-size:clamp(9px,1.4vw,13px);padding:0}
+  #details .rearViews{width:46%;margin:auto}
+  #details .rearViews button{font-size:11px}
+}

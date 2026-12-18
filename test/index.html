@@ -119,7 +119,7 @@
   #intro.hide { opacity:0; pointer-events:none; }
   #err { display:none; position:fixed; inset:0; z-index:30; background:var(--bg); padding:40px; text-align:center; align-items:center; justify-content:center; color:var(--mute); }
 </style>
-<link rel="stylesheet" href="test/studio.css?v=parts1">
+<link rel="stylesheet" href="test/studio.css?v=focus1">
 </head>
 <body class="opening waiting">
 <dialog id="panorama" aria-label="360° interior view" aria-describedby="cab-help">
@@ -141,12 +141,8 @@
   </div>
 </dialog>
 <canvas id="gl"></canvas>
-<dialog id="component" aria-label="Isolated component">
-  <div class="componentTop">
-    <span>RS 7 &nbsp; / &nbsp; X-RAY</span>
-    <button id="returnCar" autofocus>Back to car &nbsp; ×</button>
-  </div>
-  <div id="componentStage" tabindex="0" aria-label="Drag or use arrow keys to rotate. Pinch or use plus and minus to zoom."></div>
+<div id="component" role="group" aria-label="Part controls" hidden>
+  <button id="returnCar">‹ &nbsp; Back to car</button>
   <div class="componentBottom">
     <div class="componentChoice">
       <button id="prevComponent" aria-label="Previous part">‹</button>
@@ -160,7 +156,7 @@
       <button id="resetPart">Reset</button>
     </div>
   </div>
-</dialog>
+</div>
 <div id="intro"><div class="w">Loading</div><div class="bar"><i id="introBar"></i></div>
   <div id="startWrap"><button id="startBtn">Engine<b>Start</b>Stop</button><button id="quiet">No sound</button></div></div>
 <button type="button" id="skip-intro" hidden>Skip intro ›</button>
@@ -419,7 +415,7 @@
 <script src="test/engine-audio.js?v=mix1"></script>
 <script src="test/rear-lights.js?v=1"></script>
 <script src="test/vendor/gsap.min.js"></script>
-<script src="test/inspect.js?v=2"></script>
+<script src="test/inspect.js?v=3"></script>
 <script src="test/cinema.js?v=2"></script>
 <script src="studio-light.js"></script>
 <script>
@@ -2458,7 +2454,11 @@ partDrag.onpointermove = e => {
 for (const event of ['pointerdown','pointermove','touchstart','touchmove']) {
   details.addEventListener(event, e => e.stopPropagation());
 }
-const componentViewer = createComponentViewer(THREE,renderer,scene,camera,canvas);
+const componentViewer = createComponentViewer(T,car,camera,canvas,cL,reflectionAmount,distance=>{
+  const render=()=>renderer.render(scene,camera);
+  if(effects && activeQuality!=='eco')effects(render,activeQuality==='ultra',distance,true,reflectionAmount.value);
+  else render();
+});
 let savedView;
 function openParts() {
   if (!ready || details.open) return;
@@ -2950,7 +2950,7 @@ let lastRender = -Infinity;
 function frame(now) {
   if (ready) requestAnimationFrame(frame);
   cinema.tick(now,componentViewer.open || !ready || menu.open || details.open || panorama.open || mixer.open);
-  if (componentViewer.open) { resize(); componentViewer.draw(); clock.getDelta(); return; }
+  if (componentViewer.open) { resize(); componentViewer.draw(now); clock.getDelta(); return; }
   if (panorama.open) { resize(); drawPanorama(); return; }
   const max = Math.max(1, story.offsetHeight - innerHeight);
   const target = T.MathUtils.clamp(scrollY / max, 0, 1);

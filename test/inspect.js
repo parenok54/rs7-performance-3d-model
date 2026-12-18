@@ -1,7 +1,7 @@
 // Isolate an assembly without reparenting the animated car or loading a second model.
-function createComponentViewer(T, renderer, studio, camera, canvas) {
+function createComponentViewer(T, car, camera, canvas, target, mirror, render) {
   const byId = id => document.getElementById(id);
-  const dialog = byId('component'), stage = byId('componentStage');
+  const controls = byId('component'), stage = canvas;
   const list = byId('componentList'), hint = byId('pickHint');
   const catalog = new Map(), owners = new Map();
   const names = {
@@ -88,63 +88,111 @@ function createComponentViewer(T, renderer, studio, camera, canvas) {
   }
   let enabled=false, tap;
   canvas.addEventListener('pointerdown',e=>{
-    tap=enabled && e.isPrimary && e.button===0 ? e : null;
+    tap=!active && enabled && e.isPrimary && e.button===0 ? e : null;
   });
   canvas.addEventListener('pointercancel',()=>tap=null);
   canvas.addEventListener('pointerup',e=>{
-    if(enabled && tap?.pointerId===e.pointerId &&
+    if(!active && enabled && tap?.pointerId===e.pointerId &&
        Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY)<8)pick(e.clientX,e.clientY);
     tap=null;
   });
 
-  const scene=new T.Scene(), eye=new T.PerspectiveCamera(35,1,.002,100);
-  const rig=new T.Group(), subject=new T.Group();
-  rig.add(subject);
-  scene.background=new T.Color(0x101116);
-  const key=new T.DirectionalLight(0xfff8ee,1.45);
-  const rim=new T.DirectionalLight(0xc5d9ff,1.8);
-  key.position.set(3,5,4);
-  rim.position.set(-3,2,-4);
-  scene.add(rig,key,rim,new T.HemisphereLight(0xf2f5ff,0x9993a0,.85));
+  // Keep the live scene and camera. Hold the exploded pose until the flight back ends.
+  const start=new T.Vector3(), center=new T.Vector3(), aim=new T.Vector3();
+  const entry=new T.Quaternion(), orbit=new T.Quaternion();
+  const horizontal=new T.Vector3(1,0,0), vertical=new T.Vector3(0,1,0);
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let active=false, returning=false, pending='', progress=0, last=0;
   let radius=1, zoom=1, dirty=true, width=0, height=0;
-  const copies=new WeakMap();
+  let originalZoom, originalNear, originalStrength, previousFocus;
+  const records=[], parents=new Map(), fades=new Map();
+  const variants=new WeakMap();
+
+  // Paint, glass and trim are shared across panels. Only the other parts
+  // receive a transparent variant, preserving the selected mesh's finish.
+  function fading(material){
+    let copy=variants.get(material);
+    if(!copy){
+      copy=material.clone();
+      copy.onBeforeCompile=material.onBeforeCompile;
+      copy.customProgramCacheKey=material.customProgramCacheKey;
+      copy.transparent=true;
+      variants.set(material,copy);
+    }
+    fades.set(copy,material.opacity);
+    return copy;
+  }
+  function isolate(members){
+    const chosen=new Set(members);
+    car.traverse(node=>{
+      if(!node.material)return;
+      const selected=chosen.has(node);
+      let visible=true;
+      for(let p=node;p;p=p.parent)if(!p.visible)visible=false;
+      records.push({node,selected,visible,own:node.visible,material:node.material});
+    });
+    for(const node of members){
+      for(let p=node.parent;p && p!==car;p=p.parent){
+        if(!p.visible){parents.set(p,false);p.visible=true}
+      }
+    }
+    for(const {node,selected,visible,material} of records){
+      node.visible=visible;
+      if(!selected && visible){
+        node.material=Array.isArray(material)?material.map(fading):fading(material);
+      }
+    }
+  }
+  function restore(){
+    for(const {node,own,material} of records){
+      node.visible=own;
+      node.material=material;
+    }
+    for(const [parent,visible] of parents)parent.visible=visible;
+    records.length=0;
+    parents.clear();
+    fades.clear();
+    mirror.value=originalStrength;
+    camera.position.copy(start);
+    camera.quaternion.copy(entry);
+    camera.near=originalNear;
+    camera.zoom=originalZoom;
+    camera.clearViewOffset();
+    camera.updateMatrixWorld();
+  }
   function reset(){
     zoom=1;
     const name=list.value;
     const sign=name.includes('left')?-1:1;
-    const direction=camera.position.clone().add(subject.position);
+    const direction=start.clone().sub(center);
     if(name.startsWith('Headlight'))direction.set(1,.17,sign*.54);
     else if(name.startsWith('Rear light'))direction.set(-1,.16,sign*.53);
     else if(name==='Rear bumper'||name==='Tailgate')direction.set(-1,.35,.37);
     else if(/left|right/.test(name))direction.set(.32,.17,sign);
     else if(name==='V8 engine')direction.set(1,1.16,.45);
-    direction.normalize();
-    eye.position.copy(direction);
-    eye.lookAt(0,0,0);
-    rig.quaternion.copy(eye.quaternion).invert();
-    eye.quaternion.identity();
+    orbit.setFromRotationMatrix(new T.Matrix4().lookAt(direction,new T.Vector3(),vertical));
     dirty=true;
   }
-  function show(name) {
+  function show(name){
     const members=catalog.get(name);
     if(!members)return;
+    if(active){
+      pending=name;
+      returning=true;
+      return;
+    }
+    active=true;
+    returning=false;
+    last=performance.now();
+    start.copy(camera.position);
+    entry.copy(camera.quaternion);
+    originalZoom=camera.zoom;
+    originalNear=camera.near;
+    originalStrength=mirror.value;
     list.value=name;
-    subject.clear();
     const box=new T.Box3(), point=new T.Vector3();
     for(const source of members){
-      if(!copies.has(source)){
-        const copy=source.isInstancedMesh ? source.clone(false) :
-          source.isLine ? new T.LineSegments(source.geometry,source.material) :
-          new T.Mesh(source.geometry,source.material);
-        copy.matrixAutoUpdate=false;
-        copy.frustumCulled=false;
-        copies.set(source,copy);
-      }
-      const copy=copies.get(source);
-      copy.matrix.copy(source.matrixWorld);
-      subject.add(copy);
-      // Split panels can share a vertex buffer with the rest of the car.
-      // Only the referenced vertices belong in this component's bounds.
+      // Fit only the referenced vertices of split panels.
       const mesh=prepare(source), pos=mesh.geometry.attributes.position, index=mesh.geometry.index;
       const count=index?index.count:pos.count;
       for(let i=0;i<count;i++){
@@ -152,31 +200,77 @@ function createComponentViewer(T, renderer, studio, camera, canvas) {
         box.expandByPoint(point);
       }
     }
-    box.getCenter(subject.position).negate();
+    box.getCenter(center);
     radius=Math.max(.01,box.getSize(point).length()*.5);
-    scene.environment=studio.environment;
     reset();
-    if(!dialog.open)dialog.showModal();
+    isolate(members);
+    if(controls.hidden){
+      previousFocus=document.activeElement;
+      controls.hidden=false;
+      document.body.classList.add('focusing');
+      byId('returnCar').focus({preventScroll:true});
+    }
   }
-  function draw() {
+  function back(){
+    pending='';
+    returning=true;
+    touches.clear();
+  }
+  function draw(now){
     if(width!==canvas.clientWidth || height!==canvas.clientHeight){
       width=canvas.clientWidth;
       height=canvas.clientHeight;
       dirty=true;
     }
-    if(!dirty)return;
+    if(!dirty && !returning && progress===1){last=now;return}
     dirty=false;
-    const rect=stage.getBoundingClientRect();
-    const span=Math.max(1,Math.min(rect.width,rect.height)*.89);
-    const half=Math.atan(Math.tan(eye.fov*Math.PI/360)*span/height);
-    eye.position.set(0,0,radius/Math.sin(half));
-    eye.zoom=zoom;
-    eye.setViewOffset(width,height,0,height/2-rect.top-rect.height/2,width,height);
-    renderer.render(scene,eye);
+    const dt=T.MathUtils.clamp((now-last)/1000,0,.085);
+    last=now;
+    progress=reduced.matches ? (returning?0:1) :
+      T.MathUtils.clamp(progress+dt*(returning?-1.2:1),0,1);
+    if(returning && progress===0){
+      restore();
+      active=false;
+      if(pending){
+        const next=pending;
+        pending='';
+        show(next);
+      } else {
+        controls.hidden=true;
+        document.body.classList.remove('focusing');
+        previousFocus?.focus({preventScroll:true});
+      }
+      render(camera.position.distanceTo(target));
+      return;
+    }
+
+    const smooth=T.MathUtils.smoothstep;
+    const opacity=Math.pow(1-smooth(progress,0,.64),2);
+    for(const [material,base] of fades)material.opacity=base*opacity;
+    for(const {node,selected,visible} of records){
+      node.visible=selected ? visible || opacity<.98 : visible && opacity>0;
+    }
+    mirror.value=originalStrength*opacity;
+
+    // Start toward the actual hit, then orbit into the inspection angle
+    // once intervening bodywork has cleared the view.
+    const travel=smooth(progress,0,1);
+    const turn=smooth(progress,.42,1);
+    const span=Math.max(1,Math.min(width*.90,height*.65));
+    const half=Math.atan(Math.tan(camera.fov*Math.PI/360)*span/height);
+    const distance=T.MathUtils.lerp(start.distanceTo(target),radius/Math.sin(half),travel);
+    aim.lerpVectors(target,center,travel);
+    camera.quaternion.copy(entry).slerp(orbit,turn);
+    camera.position.set(0,0,distance).applyQuaternion(camera.quaternion).add(aim);
+    camera.zoom=T.MathUtils.lerp(originalZoom,zoom,travel);
+    camera.near=T.MathUtils.lerp(originalNear,.003,travel);
+    camera.setViewOffset(width,height,0,Math.min(30,height*.05)*travel,width,height);
+    camera.updateMatrixWorld();
+    render(distance);
   }
   function rotate(x,y){
-    rig.rotateOnWorldAxis(new T.Vector3(0,1,0),x);
-    rig.rotateOnWorldAxis(new T.Vector3(1,0,0),y);
+    orbit.multiply(new T.Quaternion().setFromAxisAngle(vertical,-x));
+    orbit.multiply(new T.Quaternion().setFromAxisAngle(horizontal,-y)).normalize();
     dirty=true;
   }
   function magnify(factor){
@@ -189,6 +283,7 @@ function createComponentViewer(T, renderer, studio, camera, canvas) {
     return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
   }
   stage.onpointerdown=e=>{
+    if(!active || returning)return;
     stage.setPointerCapture(e.pointerId);
     touches.set(e.pointerId,e);
   };
@@ -204,28 +299,30 @@ function createComponentViewer(T, renderer, studio, camera, canvas) {
       rotate((e.clientX-prev.clientX)*rate,(e.clientY-prev.clientY)*rate);
     }
   };
-  stage.onwheel=e=>{e.preventDefault();magnify(Math.exp(-e.deltaY*.0015))};
-  dialog.onkeydown=e=>{
+  stage.onwheel=e=>{if(!active)return;e.preventDefault();magnify(Math.exp(-e.deltaY*.0015))};
+  window.addEventListener('keydown',e=>{
+    if(!active || document.querySelector('dialog[open]'))return;
+    if(e.key==='Escape'){back();return}
     if(e.target===list)return;
     const actions={ArrowLeft:()=>rotate(-.2,0),ArrowRight:()=>rotate(.2,0),
       ArrowUp:()=>rotate(0,-.2),ArrowDown:()=>rotate(0,.2),
       '+':()=>magnify(1.2),'-':()=>magnify(1/1.2)};
     if(Object.hasOwn(actions,e.key)){e.preventDefault();actions[e.key]()}
-  };
+  });
   byId('smallerPart').onclick=()=>magnify(1/1.2);
   byId('largerPart').onclick=()=>magnify(1.2);
   byId('resetPart').onclick=reset;
-  byId('returnCar').onclick=()=>dialog.close();
+  byId('returnCar').onclick=back;
   byId('browseComponents').onclick=()=>show('V8 engine');
   list.onchange=()=>show(list.value);
   function step(delta){show(list.options[(list.selectedIndex+delta+list.length)%list.length].value)}
   byId('prevComponent').onclick=()=>step(-1);
   byId('nextComponent').onclick=()=>step(1);
-  dialog.onclose=()=>touches.clear();
+
   for(const event of ['pointerdown','pointermove','touchstart','touchmove']){
-    dialog.addEventListener(event,e=>e.stopPropagation());
+    controls.addEventListener(event,e=>e.stopPropagation());
   }
-  return {register,draw,get open(){return dialog.open},enable(value){
+  return {register,draw,get open(){return active},enable(value){
     if(enabled===value)return;
     enabled=value;
     canvas.classList.toggle('pickable',value);

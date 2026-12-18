@@ -227,26 +227,29 @@ body[data-studio=white] .label{background:#07080cbb;border-radius:4px;padding-in
 .label button{padding:4px 6px;cursor:pointer;font:inherit;letter-spacing:inherit;text-transform:inherit;color:white;background:#08090ec9;border:0;border-bottom:1px solid #e3233e}
 .label:not([inert]) button{pointer-events:auto}
 .label button:hover{background:#b41229}
-html:has(#component[open]){overflow:hidden}
-body:has(#component[open]) > :not(#gl,#component){visibility:hidden}
-#component{position:fixed;inset:0;margin:0;padding:0;width:100%;height:100%;max-height:none;max-width:none;color:#fff;background:transparent;border:none;overflow:hidden}
-#component[open]{display:flex;flex-direction:column;align-items:center}
-#component::backdrop{background:transparent}
-.componentTop,.componentChoice,.componentTools{display:flex;align-items:center;justify-content:space-between}
-.componentTop{width:100%;padding:max(12px,env(safe-area-inset-top)) 4vw 0;font-size:11px;letter-spacing:.16em}
+html:has(body.focusing){overflow:hidden}
+body.focusing :is(.sec,.label,.signature,.counter,#menuBtn){visibility:hidden}
+body.focusing #gl{cursor:grab;touch-action:none}
+body.focusing #gl:active{cursor:grabbing}
+#component{position:fixed;z-index:30;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));width:min(94vw,440px);color:white}
+#component #returnCar{display:block;margin:0 auto 8px;border:none;background:#08090ec9;border-radius:24px}
+.componentChoice,.componentTools{display:flex;align-items:center;justify-content:space-between}
 #component button,#componentList{background:#17191f;border:1px solid #ffffff36;color:white;cursor:pointer;min-height:44px;min-width:44px;font:500 13px Montserrat,sans-serif}
 #component button{padding:0 12px}
 #component button:hover{background:#30323a}
-#componentStage{width:100%;flex:1;cursor:grab;touch-action:none}
-#componentStage:active{cursor:grabbing}
-.componentBottom{width:min(94vw,440px);margin-bottom:max(14px,env(safe-area-inset-bottom))}
+.componentBottom{background:#08090edb;padding:6px;border-radius:6px}
 .componentChoice{gap:4px}
 #componentList{flex:1;min-width:0;padding:0 8px;text-align:center;color-scheme:dark;border-bottom:2px solid #e3233e}
 .componentTools{margin-top:8px;font-size:12px;color:#bbb}
 #component .componentTools button,.componentChoice button{font-size:21px}
 #component #resetPart{font-size:13px}
 @media(max-height:480px) and (orientation:landscape){
-  .componentBottom{width:95%;display:flex;gap:12px}
+  #component{width:96%;display:flex;gap:6px;align-items:center;bottom:4px}
+  #component[hidden]{display:none}
+  #component #returnCar{font-size:11px;margin:0;padding:4px}
+  .componentBottom{flex:1;min-width:0;display:flex;gap:6px}
+  .componentChoice{min-width:0}
+  #componentList{font-size:11px}
   .componentChoice{flex:1}
   .componentTools{margin:0;gap:4px}
   .componentTools span{display:none}
@@ -255,4 +258,8 @@ body:has(#component[open]) > :not(#gl,#component){visibility:hidden}
   #inside .inspection-options{gap:5px}
   #inside .inspection-options .btn{font-size:10px;padding:8px;letter-spacing:.04em;margin-top:6px}
   #pickHint{margin-top:6px;font-size:11px}
+}
+@media(prefers-reduced-motion:no-preference){
+  body.focusing #component{animation:showPartTools .32s ease-out both}
+  @keyframes showPartTools{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
 }

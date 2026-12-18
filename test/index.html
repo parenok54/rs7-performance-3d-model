@@ -119,7 +119,7 @@
   #intro.hide { opacity:0; pointer-events:none; }
   #err { display:none; position:fixed; inset:0; z-index:30; background:var(--bg); padding:40px; text-align:center; align-items:center; justify-content:center; color:var(--mute); }
 </style>
-<link rel="stylesheet" href="test/studio.css?v=cinema1">
+<link rel="stylesheet" href="test/studio.css?v=parts1">
 </head>
 <body class="opening waiting">
 <dialog id="panorama" aria-label="360° interior view" aria-describedby="cab-help">
@@ -141,6 +141,26 @@
   </div>
 </dialog>
 <canvas id="gl"></canvas>
+<dialog id="component" aria-label="Isolated component">
+  <div class="componentTop">
+    <span>RS 7 &nbsp; / &nbsp; X-RAY</span>
+    <button id="returnCar" autofocus>Back to car &nbsp; ×</button>
+  </div>
+  <div id="componentStage" tabindex="0" aria-label="Drag or use arrow keys to rotate. Pinch or use plus and minus to zoom."></div>
+  <div class="componentBottom">
+    <div class="componentChoice">
+      <button id="prevComponent" aria-label="Previous part">‹</button>
+      <select id="componentList" aria-label="Choose a part"></select>
+      <button id="nextComponent" aria-label="Next part">›</button>
+    </div>
+    <div class="componentTools">
+      <button id="smallerPart" aria-label="Zoom out">−</button>
+      <span>Drag to rotate</span>
+      <button id="largerPart" aria-label="Zoom in">+</button>
+      <button id="resetPart">Reset</button>
+    </div>
+  </div>
+</dialog>
 <div id="intro"><div class="w">Loading</div><div class="bar"><i id="introBar"></i></div>
   <div id="startWrap"><button id="startBtn">Engine<b>Start</b>Stop</button><button id="quiet">No sound</button></div></div>
 <button type="button" id="skip-intro" hidden>Skip intro ›</button>
@@ -270,10 +290,12 @@
   <h2>Under the <em>body</em></h2>
   <p class="lead">Explore the cabin and the 4.0 TFSI V8. Its twin turbochargers sit between the two cylinder banks.</p>
   <div class="inspection-options" id="inspection-options" hidden>
+    <button type="button" class="btn" id="browseComponents">Parts 360°</button>
     <button type="button" class="btn" data-inspect="engine" aria-pressed="false">Engine</button>
     <button type="button" class="btn" data-inspect="cabin" aria-pressed="false">Cabin</button>
     <a id="reference" target="_blank" rel="noopener" href="https://www.audi.com/en/images/detail/audi-rs-7-sportback-performance-until-2025-117776">Audi photo</a>
   </div>
+  <div id="pickHint" hidden>Tap a part or its label to inspect</div>
 </section>
 
 <section class="sec" data-r="0.55,0.59,0.69,0.73" data-name="Performance">
@@ -397,6 +419,7 @@
 <script src="test/engine-audio.js?v=mix1"></script>
 <script src="test/rear-lights.js?v=1"></script>
 <script src="test/vendor/gsap.min.js"></script>
+<script src="test/inspect.js?v=2"></script>
 <script src="test/cinema.js?v=2"></script>
 <script src="studio-light.js"></script>
 <script>
@@ -1142,6 +1165,12 @@ const dtSpin = { turbos: [], shafts: [], halfs: [] };
 let dtGroup = null, battGlow = null;
 function buildDrivetrain(fx, rx, hz, wr) {
   const g = new T.Group(); g.userData.base = new T.Vector3(); car.add(g); dtGroup = g; g.visible = false;
+  // Tag the actual assemblies before moving them into the running gear rig.
+  let firstMesh = 0;
+  function finishAssembly(name) {
+    for (const child of g.children.slice(firstMesh)) child.userData.assembly = name;
+    firstMesh = g.children.length;
+  }
   const M2 = (o) => new T.MeshStandardMaterial(o);
   const block = M2({ color: 0x80858f, metalness: 0.85, roughness: 0.38, envMapIntensity: 1.3 });
   const dmet = M2({ color: 0x3b3e45, metalness: 0.8, roughness: 0.42 });
@@ -1196,6 +1225,7 @@ function buildDrivetrain(fx, rx, hz, wr) {
       [ex + 0.28, 0.62, side * 0.36], [ex + 0.41, 0.54, side * 0.30]], 0.047, plastic);
     cylX(0.049, 0.049, 0.025, alu, [ex + 0.21, 0.659, side * 0.37], 14);
   });
+  finishAssembly('V8 engine');
   // Compressor lips face forward. Hot housings and their oil feeds stay behind them.
   const hotShell = M2({color:0x854338,metalness:.78,roughness:.36,envMapIntensity:.55});
   const compressorLip = new T.TorusGeometry(0.051, 0.012, 8, 18);
@@ -1225,6 +1255,7 @@ function buildDrivetrain(fx, rx, hz, wr) {
       [ex - 0.29, 0.735, side * 0.22]], 0.008, metal);
   });
 
+  finishAssembly('Twin turbochargers');
   // Accessory drive and heat exchangers behind the front bumper.
   const pulleyX = ex + 0.344;
   [[0.375, 0, 0.075], [0.53, 0.13, 0.044], [0.48, -0.145, 0.053]].forEach(([y, z, radius]) => {
@@ -1236,6 +1267,7 @@ function buildDrivetrain(fx, rx, hz, wr) {
     [0.576, 0.13], [0.535, -0.15], [0.46, -0.2],
   ].map(([y, z]) => new T.Vector3(pulleyX, y, z)), true);
   add(new T.TubeGeometry(belt, 30, 0.009, 6, true), rub, [0, 0, 0]);
+  finishAssembly('Accessory drive');
   // A mipmapped core keeps the fin pattern visible at oblique angles.
   const coolerX = fx + .66;
   const coreTile = document.createElement('canvas');
@@ -1285,6 +1317,7 @@ function buildDrivetrain(fx, rx, hz, wr) {
       [ex+.277,.61,side*.41]],.022,rub);
     cylX(.037,.037,.018,frameMetal,[fx+.49,.372,side*.527],14);
   }
+  finishAssembly('Radiator');
   const bay = new T.Group(), intake = new T.Group(), insert = new T.Group();
   const tankMat = M2({ color: 0xa1a497, roughness: 0.75 });
   housing(0.17, 0.115, 0.16, 0.022, tankMat, [ex - 0.28, 0.763, 0.55],bay);
@@ -1490,20 +1523,24 @@ function buildDrivetrain(fx, rx, hz, wr) {
   }
   // Only the power unit and cooling pack stay in the Engine close-up.
   const engineEnd = g.children.length;
+  finishAssembly('V8 engine');
   // --- 8-speed gearbox, transfer case
   cylX(0.23, 0.16, 0.26, alu, [ex - 0.45, 0.4, 0], 32);
   cylX(0.15, 0.12, 0.55, block, [ex - 0.85, 0.37, 0], 28);
   for (let i = 0; i < 4; i++) add(new T.TorusGeometry(0.14 - i * 0.007, 0.01, 8, 28), dmet, [ex - 0.66 - i * 0.12, 0.37, 0], [0, PI / 2, 0]);
   add(new T.SphereGeometry(0.11, 20, 14), dmet, [ex - 1.17, 0.35, 0]);
+  finishAssembly('8-speed tiptronic');
   // --- propshaft with joints
   const pa = ex - 1.25, pb = rx + 0.18, prop = new T.Group(); prop.position.set((pa + pb) / 2, 0.33, 0); g.add(prop);
   add(new T.CylinderGeometry(0.035, 0.035, pa - pb, 14), alu, [0, 0, 0], [0, 0, PI / 2], prop);
   [-1, 0, 1].forEach(k => add(new T.SphereGeometry(0.045, 14, 10), dmet, [k * (pa - pb) / 2, 0, 0], null, prop));
   dtSpin.shafts.push(prop);
+  finishAssembly('Propshaft');
   // --- rear quattro sport differential
   add(new T.SphereGeometry(0.15, 24, 16), block, [rx, wr, 0]);
   [1, -1].forEach(sd => cylZ(0.1, 0.1, 0.1, alu, [rx, wr, sd * 0.17], 24));
   for (let i = 0; i < 6; i++) add(new T.BoxGeometry(0.012, 0.18, 0.2), dmet, [rx - 0.15, wr - 0.09 + i * 0.035, 0], [0, 0, PI / 2]);
+  finishAssembly('Sport differential');
   // --- front diff + half shafts with CV boots
   add(new T.SphereGeometry(0.09, 18, 12), dmet, [fx, wr - 0.02, 0.12]);
   [[fx, 0.14], [rx, 0.22]].forEach(([x, inner]) => [1, -1].forEach(sd => {
@@ -1512,6 +1549,7 @@ function buildDrivetrain(fx, rx, hz, wr) {
     [-1, 1].forEach(e => add(new T.CylinderGeometry(0.045, 0.03, 0.09, 14), rub, [0, 0, e * (len / 2 - 0.05)], [PI / 2 * e, 0, 0], hs));
     dtSpin.halfs.push(hs);
   }));
+  finishAssembly('Axles & half shafts');
   // --- air suspension: air springs (bellows), dampers, control arms
   [fx, rx].forEach(x => [1, -1].forEach(sd => {
     const z = sd * (hz - 0.2);
@@ -1521,10 +1559,12 @@ function buildDrivetrain(fx, rx, hz, wr) {
     add(new T.BoxGeometry(0.06, 0.03, hz - 0.36), dmet, [x - 0.07, wr - 0.17, sd * (0.28 + (hz - 0.36) / 2)]);
     add(new T.BoxGeometry(0.05, 0.025, hz - 0.42), dmet, [x + 0.05, wr + 0.18, sd * (0.3 + (hz - 0.42) / 2)]);
   }));
+  finishAssembly('Air suspension');
   // subframes + steering rack
   add(new T.BoxGeometry(0.55, 0.05, 1.15), blk, [fx - 0.05, wr - 0.2, 0]);
   add(new T.BoxGeometry(0.5, 0.05, 1.15), blk, [rx, wr - 0.2, 0]);
   cylZ(0.028, 0.028, 1.15, alu, [fx - 0.22, wr - 0.04, 0], 12);
+  finishAssembly('Subframes & steering');
   // --- exhaust: cats, centre and rear silencers
   [1, -1].forEach(sd => {
     const z0 = sd * 0.24, z1 = sd * 0.42, xa = ex - 0.3, xb = rx - 0.55;
@@ -1533,22 +1573,28 @@ function buildDrivetrain(fx, rx, hz, wr) {
     add(new T.BoxGeometry(0.42, 0.16, 0.32), alu, [rx - 0.62, 0.27, z1]);
   });
   add(new T.BoxGeometry(0.55, 0.12, 0.22), alu, [-0.2, 0.22, 0]);
+  finishAssembly('Exhaust');
   // fuel tank under the rear seat, 48 V battery in the boot floor
   add(new T.BoxGeometry(0.42, 0.22, 1.1), plastic, [rx + 0.62, 0.36, 0]);
+  finishAssembly('Fuel tank');
   add(new T.BoxGeometry(0.32, 0.17, 0.42), battGlow, [rx - 0.62, 0.52, 0]);
 
+  finishAssembly('48 V battery');
   const runningGear = new T.Group();
   runningGear.add(...g.children.slice(engineEnd));
   g.userData.runningGear = runningGear;
   g.add(runningGear);
   // 48 V belt starter-generator, auxiliary battery and DC/DC module.
+  firstMesh = g.children.length;
   const generatorX = pulleyX-.071;
   cylX(.079,.079,.1,alloy,[generatorX,.48,-.145],24);
   for(const off of [-.045,.037]) cylX(.084,.084,.014,dmet,[generatorX+off,.48,-.145],24);
   cylX(.064,.064,.055,cu,[generatorX-.068,.48,-.145],24);
   const batteryStart = g.children.length;
+  finishAssembly('Starter-generator');
   housing(.25,.165,.178,.012,inset,[rx-.59,.508,-.363]);
   housing(.255,.023,.186,.004,dmet,[rx-.59,.6,-.363]);
+  finishAssembly('Auxiliary battery');
   housing(.278,.096,.176,.012,alloy,[rx-.59,.474,.345]);
   const fins = [];
   for(let i=-8;i<=8;i++){
@@ -1557,24 +1603,38 @@ function buildDrivetrain(fx, rx, hz, wr) {
   }
   g.add(new T.LineSegments(new T.BufferGeometry().setAttribute('position',
     new T.Float32BufferAttribute(fins,3)),new T.LineBasicMaterial({color:0x292d35})));
+  finishAssembly('DC/DC converter');
   pipe([[rx-.59,.61,-.336],[rx-.72,.61,-.219],[rx-.69,.593,-.135]],.009,cable);
   pipe([[rx-.63,.583,.156],[rx-.68,.575,.276],[rx-.592,.519,.33]],.009,cable);
   pipe([[rx-.58,.482,.388],[rx-.3,.31,.472],[rx+.18,.273,.487],
     [-.51,.243,.477],[.57,.243,.461],[1.12,.247,.34],[1.58,.25,.156],
     [1.889,.284,-.148],[generatorX-.095,.48,-.145]],.008,cable);
 
+  finishAssembly('48 V wiring');
   runningGear.add(...g.children.slice(batteryStart));
 
   // labels
-  const L = (text, a, area, {closeOnly=false,below=false}={}) => { const el = document.createElement('div'); el.className = 'label'; el.textContent = text; document.body.appendChild(el); labels.push({ el, part: g, a: new T.Vector3(...a), area, closeOnly, below }); };
-  L('V8 4.0 TFSI · 630 hp', [1.813, .895, 0], 'engine');
-  L('Twin turbos in the V', [1.57, .867, -.085], 'engine', {closeOnly:true});
-  L('Radiator', [coolerX + .03, .52, .24], 'engine', {below:true});
-  L('8-speed tiptronic', [ex - 0.85, 0.52, 0]);
-  L('quattro · sport differential', [rx, wr + 0.17, 0]);
-  L('RS air suspension', [fx, wr + 0.42, hz - 0.2]);
-  L('Exhaust with twin silencers', [rx - 0.62, 0.36, 0.42]);
-  L('48 V battery', [rx - 0.62, 0.62, 0]);
+  intake.userData.assembly = 'Intake';
+  insert.userData.assembly = 'Engine cover';
+  bay.userData.assembly = 'Engine bay trim';
+  const L = (assembly, text, a, area, {closeOnly=false,below=false}={}) => {
+    const el = document.createElement('div');
+    el.className = 'label';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = text;
+    el.appendChild(button);
+    document.body.appendChild(el);
+    labels.push({assembly,el,part:g,a:new T.Vector3(...a),area,closeOnly,below});
+  };
+  L('V8 engine', 'V8 4.0 TFSI · 630 hp', [1.813, .895, 0], 'engine');
+  L('Twin turbochargers', 'Twin turbos in the V', [1.57, .867, -.085], 'engine', {closeOnly:true});
+  L('Radiator', 'Radiator', [coolerX + .03, .52, .24], 'engine', {below:true});
+  L('8-speed tiptronic', '8-speed tiptronic', [ex - 0.85, 0.52, 0]);
+  L('Sport differential', 'quattro · sport differential', [rx, wr + 0.17, 0]);
+  L('Air suspension', 'RS air suspension', [fx, wr + 0.42, hz - 0.2]);
+  L('Exhaust', 'Exhaust with twin silencers', [rx - 0.62, 0.36, 0.42]);
+  L('48 V battery', '48 V battery', [rx - 0.62, 0.62, 0]);
 }
 
 // The GLBs store signed 8-bit normals. Filter only connected, nearly
@@ -1692,7 +1752,11 @@ function onModel(gltf, donor) {
     reg('m_' + k, g, v, e[1]);
   });
   wheels.length = 0;
-  pivots.forEach((p, i) => { reg('mw' + i, p.root, [0, 0, p.c.z > 0 ? 1.4 : -1.4], 0.22); wheels.push(p); });
+  pivots.forEach((p,i)=>{
+    p.root.userData.assembly = (p.front ? 'Front' : 'Rear') + (p.c.z < 0 ? ' left' : ' right') + ' wheel';
+    reg('mw' + i, p.root, [0, 0, p.c.z > 0 ? 1.4 : -1.4], 0.22);
+    wheels.push(p);
+  });
   // hide the old simple drivetrain + labels, build a detailed one sized to this model
   drivetrain.forEach(k => { parts[k].visible = false; delete parts[k]; });
   labels.forEach(l => l.el.remove()); labels.length = 0;
@@ -1716,6 +1780,7 @@ function onModel(gltf, donor) {
   installInterior(groups.interior, donor);
   buildSpoiler(groups.trunk);
   fitPanels(groups);
+  componentViewer.register(parts,dtGroup,labels,spoilerRig);
   [paint, realGlass, chromeMat, blackM, sealMat, silverM, interiorMat, leatherMat].forEach(m => { m.userData.op = m.opacity; ghostMats.push(m); });
   useModel = true;
 }
@@ -2393,6 +2458,7 @@ partDrag.onpointermove = e => {
 for (const event of ['pointerdown','pointermove','touchstart','touchmove']) {
   details.addEventListener(event, e => e.stopPropagation());
 }
+const componentViewer = createComponentViewer(THREE,renderer,scene,camera,canvas);
 let savedView;
 function openParts() {
   if (!ready || details.open) return;
@@ -2562,10 +2628,10 @@ function drawPanorama() {
 // drag rotate
 let drag = 0, vel = 0, down = false, lx = 0;
 const ptr = { x: 0, y: 0 };
-addEventListener('pointermove', e => { if (panorama.open) return; ptr.x = e.clientX / innerWidth - 0.5; ptr.y = e.clientY / innerHeight - 0.5; if (down && e.pointerType === 'mouse') { vel = (e.clientX - lx) * 0.008; drag += vel; lx = e.clientX; } });
-addEventListener('pointerdown', e => { if (panorama.open) return; down = true; lx = e.clientX; });
+addEventListener('pointermove', e => { if (panorama.open || componentViewer.open) return; ptr.x = e.clientX / innerWidth - 0.5; ptr.y = e.clientY / innerHeight - 0.5; if (down && e.pointerType === 'mouse') { vel = (e.clientX - lx) * 0.008; drag += vel; lx = e.clientX; } });
+addEventListener('pointerdown', e => { if (panorama.open || componentViewer.open) return; down = true; lx = e.clientX; });
 addEventListener('pointerup', () => down = false);
-addEventListener('touchstart', e => { if (panorama.open) return; down = true; lx = e.touches[0].clientX; }, { passive: true });
+addEventListener('touchstart', e => { if (panorama.open || componentViewer.open) return; down = true; lx = e.touches[0].clientX; }, { passive: true });
 addEventListener('touchmove', e => { if (panorama.open) return; if (!down) return; const x = e.touches[0].clientX; vel = (x - lx) * 0.01; drag += vel; lx = x; }, { passive: true });
 addEventListener('touchend', () => down = false);
 
@@ -2883,7 +2949,8 @@ function renderOpening(reveal) {
 let lastRender = -Infinity;
 function frame(now) {
   if (ready) requestAnimationFrame(frame);
-  cinema.tick(now,!ready || menu.open || details.open || panorama.open || mixer.open);
+  cinema.tick(now,componentViewer.open || !ready || menu.open || details.open || panorama.open || mixer.open);
+  if (componentViewer.open) { resize(); componentViewer.draw(); clock.getDelta(); return; }
   if (panorama.open) { resize(); drawPanorama(); return; }
   const max = Math.max(1, story.offsetHeight - innerHeight);
   const target = T.MathUtils.clamp(scrollY / max, 0, 1);
@@ -2915,6 +2982,7 @@ function frame(now) {
   const fin = ss(0.9, 0.97, p);
   const canInspect = useModel && p >= 0.37 && p < 0.50;
   inspectionOptions.hidden = !canInspect;
+  componentViewer.enable(canInspect && !viewing && !inspection);
   if (!canInspect) inspection = null;
   inside.toggleAttribute('data-inspection', Boolean(inspection));
   if (inspection) {
@@ -3040,7 +3108,7 @@ function frame(now) {
     const hero = 1 - ss(0.05, 0.12, p);
     cP.lerp(portraitHero, hero);
     cL.y = T.MathUtils.lerp(cL.y, 0.6, hero);
-    const spread = ex * (1 - ss(.55,.95,camera.aspect));
+    const spread = ex * (1 - ss(.55,.95,camera.aspect)) * (1 - .45*bump(p,.36,.41,.45,.49));
     cP.sub(cL).multiplyScalar((1.75 - Math.max(.58,camera.aspect)*.55) * (1 + .32*spread)).add(cL);
     cL.y += .52*spread;
   }
@@ -3116,6 +3184,11 @@ function frame(now) {
     q.l.el.style.paddingBottom = (below ? 0 : 30 + (q.y - y)) + 'px';
   });
 
+  for (const {el} of labels) {
+    const active = canInspect && !viewing && Number(el.style.opacity) > .35;
+    if (el.inert === active) el.inert = !active;
+  }
+
   const mirrorMoved = !lastMirrorView.equals(camera.matrixWorld) ||
     lastMirrorAngle !== car.rotation.y || lastMirrorAspect !== camera.aspect;
   if (reflectionAmount.value > 0 && (mirrorMoved || ig < 3 || reflectedLights[1].color.r !== .85 * tail)) {
@@ -3145,7 +3218,13 @@ loadRS7([
   await new Promise(requestAnimationFrame);
   frame(performance.now());
   introEl.classList.add('ready');
-  if (new URLSearchParams(location.search).get('part') === 'rear') {
+  const entryPart = new URLSearchParams(location.search).get('part');
+  if (entryPart === 'xray') {
+    go(false);
+    skipOpening();
+    cur = .43;
+    scrollTo(0,cur * (story.offsetHeight-innerHeight));
+  } else if (entryPart === 'rear') {
     go(false);
     openParts();
     selectPart('rear');

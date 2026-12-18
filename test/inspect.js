@@ -1,5 +1,5 @@
 // Isolate an assembly without reparenting the animated car or loading a second model.
-function createComponentViewer(T, car, camera, canvas, target, mirror, render) {
+function createComponentViewer(T, car, floor, camera, canvas, target, mirror, render) {
   const byId = id => document.getElementById(id);
   const controls = byId('component'), stage = canvas;
   const list = byId('componentList'), hint = byId('pickHint');
@@ -124,6 +124,9 @@ function createComponentViewer(T, car, camera, canvas, target, mirror, render) {
   }
   function isolate(members){
     const chosen=new Set(members);
+    // The studio floor sits outside the car. Fade and restore it with the
+    // other meshes so the orbit can pass below the ground plane.
+    records.push({node:floor,selected:false,visible:floor.visible,own:floor.visible,material:floor.material});
     car.traverse(node=>{
       if(!node.material)return;
       const selected=chosen.has(node);

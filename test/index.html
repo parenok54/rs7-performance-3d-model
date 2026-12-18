@@ -415,7 +415,7 @@
 <script src="test/engine-audio.js?v=mix1"></script>
 <script src="test/rear-lights.js?v=1"></script>
 <script src="test/vendor/gsap.min.js"></script>
-<script src="test/inspect.js?v=3"></script>
+<script src="test/inspect.js?v=4"></script>
 <script src="test/cinema.js?v=2"></script>
 <script src="studio-light.js"></script>
 <script>
@@ -2454,7 +2454,7 @@ partDrag.onpointermove = e => {
 for (const event of ['pointerdown','pointermove','touchstart','touchmove']) {
   details.addEventListener(event, e => e.stopPropagation());
 }
-const componentViewer = createComponentViewer(T,car,camera,canvas,cL,reflectionAmount,distance=>{
+const componentViewer = createComponentViewer(T,car,floor,camera,canvas,cL,reflectionAmount,distance=>{
   const render=()=>renderer.render(scene,camera);
   if(effects && activeQuality!=='eco')effects(render,activeQuality==='ultra',distance,true,reflectionAmount.value);
   else render();

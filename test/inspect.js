@@ -1,5 +1,5 @@
 // Isolate an assembly without reparenting the animated car or loading a second model.
-function createComponentViewer(T, car, floor, camera, canvas, target, mirror, render) {
+function createComponentViewer(T, car, floor, camera, canvas, target, mirror, dragXray, render) {
   const byId = id => document.getElementById(id);
   const controls = byId('component'), stage = canvas;
   const list = byId('componentList'), hint = byId('pickHint');
@@ -88,12 +88,26 @@ function createComponentViewer(T, car, floor, camera, canvas, target, mirror, re
   }
   let enabled=false, tap;
   canvas.addEventListener('pointerdown',e=>{
-    tap=!active && enabled && e.isPrimary && e.button===0 ? e : null;
+    if(active || !enabled || !e.isPrimary || e.button!==0)return;
+    tap={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
+    canvas.setPointerCapture(e.pointerId);
   });
-  canvas.addEventListener('pointercancel',()=>tap=null);
+  canvas.addEventListener('pointermove',e=>{
+    if(tap?.id!==e.pointerId || active)return;
+    const dx=e.clientX-tap.x, dy=e.clientY-tap.y;
+    if(!tap.moved && Math.hypot(dx,dy)<6)return;
+    tap.moved=true;
+    dragXray(dx,e.pointerType==='touch'?0:dy);
+    tap.x=e.clientX;
+    tap.y=e.clientY;
+  });
+  canvas.addEventListener('lostpointercapture',e=>{
+    if(tap?.id===e.pointerId)tap=null;
+  });
   canvas.addEventListener('pointerup',e=>{
-    if(!active && enabled && tap?.pointerId===e.pointerId &&
-       Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY)<8)pick(e.clientX,e.clientY);
+    if(tap?.id!==e.pointerId)return;
+    if(!active && enabled && !tap.moved && Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<6)
+      pick(e.clientX,e.clientY);
     tap=null;
   });
 
@@ -328,6 +342,7 @@ function createComponentViewer(T, car, floor, camera, canvas, target, mirror, re
   return {register,draw,get open(){return active},enable(value){
     if(enabled===value)return;
     enabled=value;
+    if(!enabled)tap=null;
     canvas.classList.toggle('pickable',value);
     hint.hidden=!value;
   }};

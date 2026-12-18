@@ -221,7 +221,8 @@ body[data-studio=white] .label{background:#07080cbb;border-radius:4px;padding-in
 #motionMode button:disabled{opacity:.55;cursor:default}
 
 /* Exploded-view picking and isolated component turntable. */
-#gl.pickable{cursor:crosshair}
+#gl.pickable{cursor:grab;touch-action:pan-y}
+#gl.pickable:active{cursor:grabbing}
 #pickHint{margin-top:12px;color:#eee;font-size:12px;text-shadow:0 1px 5px #000}
 #browseComponents{background:#bb112b;border-color:#bb112b;color:#fff}
 .label button{padding:4px 6px;cursor:pointer;font:inherit;letter-spacing:inherit;text-transform:inherit;color:white;background:#08090ec9;border:0;border-bottom:1px solid #e3233e}
@@ -262,4 +263,26 @@ body.focusing #gl:active{cursor:grabbing}
 @media(prefers-reduced-motion:no-preference){
   body.focusing #component{animation:showPartTools .32s ease-out both}
   @keyframes showPartTools{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
+}
+
+/* Exploded view */
+#xrayTools:not([hidden]){display:flex;position:fixed;z-index:7;left:50%;transform:translateX(-50%);bottom:max(2.6dvh,env(safe-area-inset-bottom));background:#0c0e13f5;border:1px solid #ffffff38;border-radius:30px;padding:3px}
+body.focusing #xrayTools:not([hidden]){display:none}
+#xrayTools button{background:none;border:none;color:white;border-radius:22px;cursor:pointer;font:500 13px system-ui;min-width:44px;height:44px;touch-action:manipulation}
+#xrayTools :is(#xrayIn,#xrayOut){font-size:24px}
+#xrayTools #xrayReset{width:60px;font-variant-numeric:tabular-nums}
+#xrayTools #xrayLabels{width:74px}
+#xrayTools button[aria-pressed=true]{background:#a51026}
+#xrayTools button:hover:enabled{background:#ffffff29}
+#xrayTools button:disabled{opacity:.35;cursor:default}
+.label{position:fixed;z-index:4;pointer-events:none;opacity:0;transform:translate(-50%,-50%);font-size:11px;letter-spacing:.07em;white-space:nowrap;color:white;text-transform:uppercase}
+.xrayLeader{position:fixed;z-index:3;pointer-events:none}
+body:is(.focusing,.inSpecs) .xrayLeader{visibility:hidden}
+.xrayLeader::after,.xrayLeader::before{content:"";position:absolute;pointer-events:none;top:50%;left:50%}
+.xrayLeader::after{width:var(--length);height:1px;transform-origin:left center;transform:rotate(var(--angle));background:#ffffff72;z-index:-1}
+.xrayLeader::before{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy)));width:6px;height:6px;border-radius:50%;background:var(--red);box-shadow:0 0 8px var(--red)}
+.label button{display:block;min-height:26px;background:#090b10}
+@media(max-width:600px){
+  .label{font-size:9px;letter-spacing:.05em}
+  body:has(#xrayTools:not([hidden])) :is(.counter,.signature){visibility:hidden}
 }

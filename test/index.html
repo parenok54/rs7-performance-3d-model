@@ -55,13 +55,6 @@
   .scrollcue::after { content:""; display:block; width:1px; height:46px; margin:14px auto 0; background:linear-gradient(var(--fg), transparent); animation:cue 2s infinite; transform-origin:top; }
   @keyframes cue { 0%{transform:scaleY(0)} 60%{transform:scaleY(1)} 100%{transform:scaleY(1); opacity:0} }
 
-  .label { position:fixed; z-index:4; font-size:9px; letter-spacing:.22em; text-transform:uppercase; opacity:0; pointer-events:none; white-space:nowrap;
-           transform:translate(-50%,-100%); padding-bottom:30px; color:var(--fg); text-shadow:0 1px 8px rgba(0,0,0,.8); }
-  .label::after { content:""; position:absolute; left:50%; bottom:0; width:1px; height:calc(100% - 16px); background:linear-gradient(transparent, var(--fg)); }
-  .label.below { transform:translateX(-50%); padding-top:clamp(42px,12vh,106px); }
-  .label.below::before { top:-3px; bottom:auto; }
-  .label.below::after { top:0; bottom:auto; background:linear-gradient(var(--fg),transparent); }
-  .label::before { content:""; position:absolute; left:50%; bottom:-3px; width:6px; height:6px; margin-left:-3px; border-radius:50%; background:var(--red); box-shadow:0 0 10px var(--red); }
 
   #specs { position:relative; z-index:6; background:linear-gradient(180deg, rgba(5,6,10,0) 0, var(--bg) 160px); padding:180px 24px 60px; }
   .wrap { max-width:1080px; margin:0 auto; }
@@ -119,7 +112,7 @@
   #intro.hide { opacity:0; pointer-events:none; }
   #err { display:none; position:fixed; inset:0; z-index:30; background:var(--bg); padding:40px; text-align:center; align-items:center; justify-content:center; color:var(--mute); }
 </style>
-<link rel="stylesheet" href="test/studio.css?v=focus1">
+<link rel="stylesheet" href="test/studio.css?v=xray1">
 </head>
 <body class="opening waiting">
 <dialog id="panorama" aria-label="360° interior view" aria-describedby="cab-help">
@@ -141,6 +134,12 @@
   </div>
 </dialog>
 <canvas id="gl"></canvas>
+<div id="xrayTools" role="group" aria-label="Exploded view controls" hidden>
+  <button id="xrayOut" aria-label="Zoom out">−</button>
+  <button id="xrayReset" title="Reset view" aria-label="Reset camera">100%</button>
+  <button id="xrayIn" aria-label="Zoom in">+</button>
+  <button id="xrayLabels" aria-pressed="true">Labels</button>
+</div>
 <div id="component" role="group" aria-label="Part controls" hidden>
   <button id="returnCar">‹ &nbsp; Back to car</button>
   <div class="componentBottom">
@@ -291,7 +290,7 @@
     <button type="button" class="btn" data-inspect="cabin" aria-pressed="false">Cabin</button>
     <a id="reference" target="_blank" rel="noopener" href="https://www.audi.com/en/images/detail/audi-rs-7-sportback-performance-until-2025-117776">Audi photo</a>
   </div>
-  <div id="pickHint" hidden>Tap a part or its label to inspect</div>
+  <div id="pickHint" hidden>Drag to rotate · Tap a part to inspect</div>
 </section>
 
 <section class="sec" data-r="0.55,0.59,0.69,0.73" data-name="Performance">
@@ -415,7 +414,8 @@
 <script src="test/engine-audio.js?v=mix1"></script>
 <script src="test/rear-lights.js?v=1"></script>
 <script src="test/vendor/gsap.min.js"></script>
-<script src="test/inspect.js?v=4"></script>
+<script src="test/xray.js?v=1"></script>
+<script src="test/inspect.js?v=5"></script>
 <script src="test/cinema.js?v=2"></script>
 <script src="studio-light.js"></script>
 <script>
@@ -1618,7 +1618,8 @@ function buildDrivetrain(fx, rx, hz, wr) {
     el.className = 'label';
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = text;
+    button.title = text;
+    button.textContent = assembly;
     el.appendChild(button);
     document.body.appendChild(el);
     labels.push({assembly,el,part:g,a:new T.Vector3(...a),area,closeOnly,below});
@@ -2454,7 +2455,8 @@ partDrag.onpointermove = e => {
 for (const event of ['pointerdown','pointermove','touchstart','touchmove']) {
   details.addEventListener(event, e => e.stopPropagation());
 }
-const componentViewer = createComponentViewer(T,car,floor,camera,canvas,cL,reflectionAmount,distance=>{
+const xray = createXray(T,canvas);
+const componentViewer = createComponentViewer(T,car,floor,camera,canvas,cL,reflectionAmount,xray.drag,distance=>{
   const render=()=>renderer.render(scene,camera);
   if(effects && activeQuality!=='eco')effects(render,activeQuality==='ultra',distance,true,reflectionAmount.value);
   else render();
@@ -2628,11 +2630,11 @@ function drawPanorama() {
 // drag rotate
 let drag = 0, vel = 0, down = false, lx = 0;
 const ptr = { x: 0, y: 0 };
-addEventListener('pointermove', e => { if (panorama.open || componentViewer.open) return; ptr.x = e.clientX / innerWidth - 0.5; ptr.y = e.clientY / innerHeight - 0.5; if (down && e.pointerType === 'mouse') { vel = (e.clientX - lx) * 0.008; drag += vel; lx = e.clientX; } });
-addEventListener('pointerdown', e => { if (panorama.open || componentViewer.open) return; down = true; lx = e.clientX; });
+addEventListener('pointermove', e => { if (panorama.open || componentViewer.open || canvas.classList.contains('pickable')) return; ptr.x = e.clientX / innerWidth - 0.5; ptr.y = e.clientY / innerHeight - 0.5; if (down && e.pointerType === 'mouse') { vel = (e.clientX - lx) * 0.008; drag += vel; lx = e.clientX; } });
+addEventListener('pointerdown', e => { if (panorama.open || componentViewer.open || canvas.classList.contains('pickable')) return; down = true; lx = e.clientX; });
 addEventListener('pointerup', () => down = false);
-addEventListener('touchstart', e => { if (panorama.open || componentViewer.open) return; down = true; lx = e.touches[0].clientX; }, { passive: true });
-addEventListener('touchmove', e => { if (panorama.open) return; if (!down) return; const x = e.touches[0].clientX; vel = (x - lx) * 0.01; drag += vel; lx = x; }, { passive: true });
+addEventListener('touchstart', e => { if (panorama.open || componentViewer.open || canvas.classList.contains('pickable')) return; down = true; lx = e.touches[0].clientX; }, { passive: true });
+addEventListener('touchmove', e => { if (panorama.open || componentViewer.open || canvas.classList.contains('pickable') || !down) return; const x = e.touches[0].clientX; vel = (x - lx) * 0.01; drag += vel; lx = x; }, { passive: true });
 addEventListener('touchend', () => down = false);
 
 let viewWidth = 0, viewHeight = 0;
@@ -2893,7 +2895,7 @@ const beams = [];
 });
 
 let cur = 0, wspin = 0, wake = 0;
-const clock = new T.Clock(), v = new T.Vector3();
+const clock = new T.Clock();
 
 // ---------- Adaptive render scale ----------
 // measures real fps once a second; slow GPU -> render scale steps down by 0.25, plenty of headroom -> back up
@@ -2982,8 +2984,9 @@ function frame(now) {
   const fin = ss(0.9, 0.97, p);
   const canInspect = useModel && p >= 0.37 && p < 0.50;
   inspectionOptions.hidden = !canInspect;
-  componentViewer.enable(canInspect && !viewing && !inspection);
   if (!canInspect) inspection = null;
+  const freeXray = canInspect && !viewing && !inspection;
+  componentViewer.enable(freeXray);
   inside.toggleAttribute('data-inspection', Boolean(inspection));
   if (inspection) {
     if (!hiddenExterior.length) {
@@ -3112,7 +3115,9 @@ function frame(now) {
     cP.sub(cL).multiplyScalar((1.75 - Math.max(.58,camera.aspect)*.55) * (1 + .32*spread)).add(cL);
     cL.y += .52*spread;
   }
-  if (!touch) { cP.x += ptr.x * 0.5; cP.y -= ptr.y * 0.3; }
+  const xrayBlend = bump(p,.32,.37,.50,.55);
+  const xrZoom = xray.apply(cP,cL,xrayBlend,freeXray);
+  if (!touch) { cP.x += ptr.x * .5 * (1-xrayBlend); cP.y -= ptr.y * .3 * (1-xrayBlend); }
   if (openingTime < 6.6) {
     const pull = T.MathUtils.smootherstep(openingTime,2.36,6.6);
     const drift = ss(0,3.5,openingTime);
@@ -3133,7 +3138,8 @@ function frame(now) {
   if (viewing) partCamera();
   const engineZoom = Math.min(1, camera.aspect * Math.tan(camera.fov * PI / 360) / .373);
   const zoom = viewing ? magnify : 1 + (cabinZoom-1)*inspectionShots.cabin.blend +
-    (engineZoom-1)*inspectionShots.engine.blend;
+    (engineZoom-1)*inspectionShots.engine.blend +
+    (xrZoom-1)*(1-inspectionShots.cabin.blend-inspectionShots.engine.blend);
   if (camera.zoom !== zoom) { camera.zoom = zoom; camera.updateProjectionMatrix(); }
   camera.position.copy(cP); camera.lookAt(cL);
 
@@ -3156,38 +3162,7 @@ function frame(now) {
   car.updateMatrixWorld();
   camera.updateMatrixWorld();
   car.updateWorldMatrix(true,false);
-  // project labels, then nudge overlapping ones upward so text never collides
-  const labelOpacity = ss(0.6, 1, ex).toFixed(2);
-  const panel = labelOpacity !== '0.00' ? inside.getBoundingClientRect() : null;
-  const placed = [];
-  if (labelOpacity === '0.00') labels.forEach(({ el }) => { if (el.style.opacity !== '0') el.style.opacity = '0'; });
-  else labels.map(l => {
-    v.copy(l.a).add(l.part.position).sub(l.part.userData.base); v.applyMatrix4(car.matrixWorld).project(camera);
-    return { l, x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight,
-      vis: (!l.closeOnly || inspection === l.area) && v.z > -1 && v.z < 1 && Math.abs(v.x) < 0.92 && Math.abs(v.y) < 0.92 && (!inspection || l.area === inspection) };
-  }).sort((a, b) => b.y - a.y).forEach(q => {
-    if (!q.vis) { q.l.el.style.opacity = '0'; return; }
-    const w = q.l.el.offsetWidth || 160; let y = q.y - (inspection === 'engine' ? Math.min(innerHeight*.1,70) : 0), guard = 0;
-    while (guard++ < 30 && placed.some(r => Math.abs(r.y - y) < 18 && Math.abs(r.x - q.x) < (w + r.w) / 2 + 8)) y -= 18;
-    const left = q.x - w / 2, right = q.x + w / 2;
-    if (left < 10 || right > innerWidth - 10 || y < 110 ||
-        (left < panel.right + 8 && y < panel.bottom + 54)) {
-      q.l.el.style.opacity = '0';
-      return;
-    }
-    placed.push({ x: q.x, y, w });
-    q.l.el.style.opacity = labelOpacity;
-    q.l.el.style.left = q.x.toFixed(1) + 'px';
-    q.l.el.style.top = q.y.toFixed(1) + 'px';
-    const below = q.l.below && inspection === 'engine' && innerHeight-q.y > 150;
-    q.l.el.classList.toggle('below', Boolean(below));
-    q.l.el.style.paddingBottom = (below ? 0 : 30 + (q.y - y)) + 'px';
-  });
-
-  for (const {el} of labels) {
-    const active = canInspect && !viewing && Number(el.style.opacity) > .35;
-    if (el.inert === active) el.inert = !active;
-  }
+  xray.layout(labels,car,camera,inspection,ss(.6,1,ex),inside,canInspect && !viewing);
 
   const mirrorMoved = !lastMirrorView.equals(camera.matrixWorld) ||
     lastMirrorAngle !== car.rotation.y || lastMirrorAspect !== camera.aspect;

@@ -214,3 +214,8 @@ body[data-studio=white] .label{background:#07080cbb;border-radius:4px;padding-in
   #details .rearViews{width:46%;margin:auto}
   #details .rearViews button{font-size:11px}
 }
+
+#motionMode{display:grid;grid-template-columns:1fr 1fr;border:1px solid #ffffff35;background:#08090d;margin-bottom:8px}
+#motionMode button{min-height:44px;font:500 13px Montserrat,sans-serif;letter-spacing:.045em;cursor:pointer;color:#ccc;background:transparent;border:0}
+#motionMode button[aria-pressed=true]{color:#fff;background:#bd1530}
+#motionMode button:disabled{opacity:.55;cursor:default}

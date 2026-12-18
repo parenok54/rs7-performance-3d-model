@@ -119,7 +119,7 @@
   #intro.hide { opacity:0; pointer-events:none; }
   #err { display:none; position:fixed; inset:0; z-index:30; background:var(--bg); padding:40px; text-align:center; align-items:center; justify-content:center; color:var(--mute); }
 </style>
-<link rel="stylesheet" href="test/studio.css?v=rear1">
+<link rel="stylesheet" href="test/studio.css?v=cinema1">
 </head>
 <body class="opening waiting">
 <dialog id="panorama" aria-label="360° interior view" aria-describedby="cab-help">
@@ -229,6 +229,10 @@
 </dialog>
 <dialog id="chapters" aria-label="Explore the RS 7">
   <button id="closeMenu" type="button" autofocus>Close</button>
+  <div id="motionMode" role="group" aria-label="Presentation">
+    <button type="button" value="classic">Classic</button>
+    <button type="button" value="cinema">Cinema</button>
+  </div>
   <div class="sceneSettings">
     <label>Environment<select id="environment">
       <option value="dark">Dark Studio</option><option value="white">White Studio</option>
@@ -392,6 +396,8 @@
 <script src="decoder.js"></script>
 <script src="test/engine-audio.js?v=mix1"></script>
 <script src="test/rear-lights.js?v=1"></script>
+<script src="test/vendor/gsap.min.js"></script>
+<script src="test/cinema.js?v=2"></script>
 <script src="studio-light.js"></script>
 <script>
 (function () {
@@ -510,6 +516,7 @@ const rim2 = new T.SpotLight(0xffffff, 1.15, 30, 0.5, 0.7);
 rim2.position.set(7, 2.5, -5); scene.add(rim2);
 
 // ---------- Materials ----------
+const cinemaBank = {value:-1};
 const paint = new T.MeshPhysicalMaterial({
   color: 0x030406, metalness: 0.53, roughness: 0.315,
   clearcoat: 1, clearcoatRoughness: 0.115, envMap: lacquerMap, envMapIntensity: 1.32,
@@ -517,6 +524,17 @@ const paint = new T.MeshPhysicalMaterial({
 // Clearcoat already provides dielectric Fresnel. Tint grazing reflections
 // slightly and resolve fine metallic grain only on desktop close-ups.
 paint.onBeforeCompile = shader => {
+  shader.uniforms.cinemaBank=cinemaBank;
+  shader.fragmentShader='uniform float cinemaBank;\n'+shader.fragmentShader;
+  const bankLight = light ? '' : `
+    // A broad studio strip reflected in the clearcoat. Keep the edges soft on curved panels.
+    if (cinemaBank >= 0.) {
+      vec3 studioRay = inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+      float stripe = abs(studioRay.y - .16 * studioRay.x - cinemaBank);
+      float panel = 1. - smoothstep(.025,.22,stripe);
+      outgoingLight += vec3(.075,.088,.112) * panel * (.28 + edge * edge);
+    }
+  `;
   const flakes = light ? '' : `
     vec3 cell = floor(paintPoint * 720.);
     float grain = fract(52.982 * fract(dot(cell,vec3(.06711,.00584,.0247))));
@@ -538,6 +556,7 @@ paint.onBeforeCompile = shader => {
   `).replace('#include <tonemapping_fragment>', `
     float edge = 1. - clamp(dot(normal,normalize(vViewPosition)),0.,1.);
     outgoingLight *= mix(vec3(.96,.97,.98),vec3(1.02,1.04,1.07),edge*edge);
+    ${bankLight}
     ${flakes}
     gl_FragColor.rgb = outgoingLight;
     #include <tonemapping_fragment>`);
@@ -2233,6 +2252,7 @@ function visit(index) {
   const targets = [0, .25, .43, .65, .83, 1];
   const top = index === secs.length ? document.getElementById('specs').offsetTop :
     targets[index] * (story.offsetHeight - innerHeight);
+  if (cinema.visit(top)) return;
   scrollTo({top, behavior: reducedMotion.matches ? 'instant' : 'smooth'});
 }
 document.getElementById('specLink').onclick = () => visit(secs.length);
@@ -2767,6 +2787,7 @@ sndBtn.addEventListener('click', () => setMuted(!muted));
 document.addEventListener('visibilitychange', () => engineAudio.setMuted(muted || document.hidden));
 const skipIntro = document.getElementById('skip-intro');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const cinema = createCinema({light,reduced:reducedMotion,highlight:cinemaBank});
 let skipped = false;
 function finishOpening() {
   skipIntro.hidden = true;
@@ -2862,6 +2883,7 @@ function renderOpening(reveal) {
 let lastRender = -Infinity;
 function frame(now) {
   if (ready) requestAnimationFrame(frame);
+  cinema.tick(now,!ready || menu.open || details.open || panorama.open || mixer.open);
   if (panorama.open) { resize(); drawPanorama(); return; }
   const max = Math.max(1, story.offsetHeight - innerHeight);
   const target = T.MathUtils.clamp(scrollY / max, 0, 1);
@@ -2872,7 +2894,7 @@ function frame(now) {
   lastRender = now;
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05), t = clock.elapsedTime;
   if (!staticView || raw > .048) adapt(raw);
-  cur += (target - cur) * Math.min(1, dt * 4.5);
+  cur = cinema.follow(cur,target,dt);
   const viewing = details.open;
   const p = viewing ? 0 : cur;
   const lighting = viewing && part === 'lamp';
@@ -3012,7 +3034,7 @@ function frame(now) {
   scene.fog.near = 12 - tun * 6; scene.fog.far = 38 - tun * 16;
   rim.intensity = 1.45 + tun * 2.1;
 
-  camAt(p);
+  if (!cinema.camera(p,cP,cL)) camAt(p);
   if (camera.aspect < 1) {
     // Keep the opening three-quarter view until the transition to Design.
     const hero = 1 - ss(0.05, 0.12, p);

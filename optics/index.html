@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RS 7 · Headlight comparison</title>
+<style>
+@font-face{font-family:Montserrat;src:url(../studio/montserrat.woff2);font-display:swap}
+*{box-sizing:border-box}
+body{margin:auto;background:#06070a;color:#f6f7fa;font:14px Montserrat,sans-serif;max-width:1550px;padding:4vw}
+header,nav,figcaption{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{font-size:12px;letter-spacing:.22em;padding-block:12px 28px}
+strong{font-style:italic;font-size:20px;letter-spacing:.04em}
+b{color:#ff3750}
+h1{font-size:clamp(25px,4vw,64px);letter-spacing:-.045em;font-weight:400;margin:.45em 0}
+nav{position:sticky;top:0;background:#06070af7;padding:12px 0;justify-content:flex-start;z-index:1}
+button,figcaption a{background:transparent;color:inherit;border:1px solid #ffffff38;border-radius:30px;padding:0 18px;line-height:44px;font-family:inherit;cursor:pointer;text-decoration:none}
+[aria-pressed=true],figcaption a:hover{background:#fff;color:#06070a}
+main{display:grid;grid-template-columns:repeat(3,1fr);gap:2vw;margin:2vw 0 5vw}
+figure{margin:0;border-top:1px solid #ffffff30;padding-bottom:22px}
+img{display:block;width:100%;height:auto}
+figcaption{font-size:clamp(16px,1.4vw,21px)}
+figcaption a,footer{font-size:12px}
+footer{line-height:1.8;color:#9ea4b0}
+a{color:inherit}
+@media(max-width:960px){main{grid-template-columns:1fr}figure{width:min(100%,620px);margin:auto}}
+</style>
+<header><strong>RS <b>7</b></strong> SPORTBACK</header>
+<h1>Matrix LED finishes</h1>
+<nav aria-label="Lighting">
+  <button aria-pressed="true" data-light="">Headlights</button>
+  <button aria-pressed="false" data-light="-signal">Turn signal</button>
+</nav>
+<main>
+  <figure>
+    <img data-style="black" src="black.jpg" width="1127" height="505" alt="Black Crystal headlight">
+    <figcaption>Black Crystal <a href="../?optic=black" aria-label="Play Black Crystal intro">Play intro ↗</a></figcaption>
+  </figure>
+  <figure>
+    <img data-style="ice" src="ice.jpg" width="1127" height="505" alt="Ice Blue headlight">
+    <figcaption>Ice Blue <a href="../?optic=ice" aria-label="Play Ice Blue intro">Play intro ↗</a></figcaption>
+  </figure>
+  <figure>
+    <img data-style="titanium" src="titanium.jpg" width="1127" height="505" alt="Titanium headlight">
+    <figcaption>Titanium <a href="../?optic=titanium" aria-label="Play Titanium intro">Play intro ↗</a></figcaption>
+  </figure>
+</main>
+<footer>3D renders adapted from <a href="https://sketchfab.com/3d-models/audi-rs7-54001647c1084605aad7525370d93bb8">Audi RS7</a> by Pisano Industries and <a href="https://sketchfab.com/3d-models/rs7-rabt-ef38e725155f428aa2eb2cc55c1bcf9c">RS7-R+ABT</a> by RADMATTER12 · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></footer>
+<script>
+const switches = document.querySelectorAll('[data-light]');
+for (const button of switches) {
+  button.onclick = () => {
+    for (const other of switches) other.setAttribute('aria-pressed', other === button);
+    for (const image of document.images) image.src = image.dataset.style + button.dataset.light + '.jpg';
+  };
+}
+</script>
+</html>

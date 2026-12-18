@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Alpha Demo · Audi ABT RS7-R 2020 · VTX</title>
+<meta name="description" content="Интерактивная 3D-модель Audi ABT RS7-R 2020 от VTX на Sketchfab.">
+<link rel="preconnect" href="https://sketchfab.com">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:15px Arial,sans-serif;background:#eaeaea;color:#121214;display:grid;grid-template-rows:auto 1fr auto;min-height:100vh;min-height:100dvh;--edge:clamp(18px,4vw,80px)}
+header,footer,.row,button{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header,footer{padding:18px var(--edge)}
+header{padding-top:max(18px,env(safe-area-inset-top));border-bottom:1px solid #0002}
+h1{margin:0;font:bold italic clamp(24px,3vw,45px)/1 Arial;letter-spacing:-.07em;transform:skew(-5deg)}
+h1:before{content:"";display:inline-block;width:.85em;height:.69em;transform:skew(-17deg);background:#d5092c;margin-right:.15em}
+small{font-size:11px;text-transform:uppercase;letter-spacing:.16em;font-weight:bold}
+.row small{padding-left:16px;border-left:1px solid #aaa}
+button{font:inherit;cursor:pointer;color:inherit;background:transparent;border:none;min-height:44px;padding:0}
+button:focus-visible,a:focus-visible{outline:3px solid #298aff;outline-offset:4px}
+main{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(12px,3vh,36px);padding:18px 0;min-height:260px}
+img{width:min(100%,106dvh);max-height:60dvh;object-fit:contain;display:block}
+#start{background:#cf0928;color:white;border-radius:50px;padding:0 28px;min-height:54px;font-weight:bold;transition:background .2s}
+#start:hover{background:#a5001d}
+#start:before{content:"";border:7px solid transparent;border-left:11px solid white;border-right:0}
+footer{background:#111215;color:#bfc0c6;font-size:13px;line-height:1.5;min-height:68px;padding-bottom:max(18px,env(safe-area-inset-bottom))}
+a{color:white;text-underline-offset:4px;text-decoration-color:#777}
+a:hover{text-decoration-color:#ed163a}
+iframe{border:0;position:absolute;inset:0;width:100%;height:100%;background:#171719}
+body.wide main{position:fixed;inset:0;background:#eaeaea;z-index:2}
+body.wide #expand{position:fixed;top:max(10px,env(safe-area-inset-top));right:14px;z-index:3;background:#111c;color:#fff;border-radius:25px;padding:0 14px}
+body.wide #expand span{font-size:13px}
+body.wide{overflow:hidden}
+@media(max-width:680px){
+ header{align-items:center}
+ .row{flex-direction:column;align-items:start;gap:7px}
+ .row small{padding:0;border:0;font-size:10px}
+ footer{flex-direction:column;gap:8px;text-align:center}
+ #expand span{font-size:13px}
+ main{gap:5vh}
+}
+@media(max-height:500px){
+ header,footer{padding-block:5px;min-height:0}
+ main{min-height:190px;padding:0;gap:0;flex-direction:row}
+ img{width:65vw;max-height:65dvh}
+ #start{padding:0 18px}
+ footer{flex-direction:row;font-size:11px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="row"><h1>RS7-R</h1><small>Alpha Demo · ABT 2020</small></div>
+  <button id="expand" aria-pressed="false"><span>Развернуть</span>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg>
+  </button>
+</header>
+<main>
+  <img src="https://media.sketchfab.com/models/49b0fe063fd341f9a8d0e1ea811b4932/thumbnails/abfa36fe33b84382995d20e05cf9b7b7/c3cb464a920f480fa155d5bba06f11cc.jpeg" alt="Audi ABT RS7-R, вид спереди" onerror="this.remove()">
+  <button id="start">Смотреть в 3D</button>
+</main>
+<footer>
+  <div><a href="https://sketchfab.com/3d-models/audi-abt-rs7-r-2020-49b0fe063fd341f9a8d0e1ea811b4932" target="_blank" rel="noopener">Открыть в Sketchfab</a> · <a href="https://sketchfab.com/VTX_car" target="_blank" rel="noopener">VTX</a></div>
+  <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>
+</footer>
+<script>
+const expand=document.querySelector('#expand');
+expand.onclick=()=>{
+  const wide=document.body.classList.toggle('wide');
+  expand.setAttribute('aria-pressed',String(wide));
+  expand.querySelector('span').textContent=wide?'Свернуть':'Развернуть';
+};
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape' && document.body.classList.contains('wide'))expand.click();
+});
+document.querySelector('#start').onclick=()=>{
+  const frame=document.createElement('iframe');
+  frame.title='Audi ABT RS7-R 2020';
+  frame.allow='autoplay; fullscreen; xr-spatial-tracking; web-share';
+  frame.allowFullscreen=true;
+  frame.src='https://sketchfab.com/models/49b0fe063fd341f9a8d0e1ea811b4932/embed?ui_theme=dark&autostart=1';
+  document.querySelector('main').replaceChildren(frame);
+  frame.focus();
+};
+</script>
+</body>
+</html>

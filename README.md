@@ -4,7 +4,7 @@
 
 # Audi RS 7 Sportback performance
 
-**[▶ Main Live Demo](https://parenok54.github.io/rs7-performance-3d-model/)** &nbsp; · &nbsp; [Test Demo](https://parenok54.github.io/rs7-performance-3d-model/test/) &nbsp; · &nbsp; [ABT archive](https://parenok54.github.io/rs7-performance-3d-model/abt/)
+**[▶ Main Live Demo](https://parenok54.github.io/rs7-performance-3d-model/)** &nbsp; · &nbsp; [Test Demo](https://parenok54.github.io/rs7-performance-3d-model/test/) &nbsp; · &nbsp; [Alpha Demo](https://parenok54.github.io/rs7-performance-3d-model/alpha/) &nbsp; · &nbsp; [ABT archive](https://parenok54.github.io/rs7-performance-3d-model/abt/)
 
 <a href="https://parenok54.github.io/rs7-performance-3d-model/">
   <img src="images/rs7-studio.jpg" width="100%" alt="Gloss black RS 7 Sportback in the dark studio, seen from the front three-quarter angle">
@@ -65,6 +65,7 @@ Open [localhost:8000](http://localhost:8000/). The browser fetches Three.js and 
 | --- | --- |
 | [index.html](index.html) · [studio/](studio/) | Main scene, controls, lighting, audio and desktop effects |
 | [test/](test/) | Separate staging version for upcoming changes |
+| [alpha/](alpha/) | Alpha Demo — Audi ABT RS7-R 2020 by VTX on Sketchfab |
 | [optics/](optics/) · [rear-lights/](rear-lights/) | Headlight gallery and interactive rear lighting study |
 | [abt/](abt/) | Previous ABT edition and the shared cabin model |
 

@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base href="../">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RS 7 Mansory · Experimental Test Demo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23d0162f' d='M8 6H32L24 26H0Z'/%3E%3C/svg%3E">
+<link rel="preload" href="test/montserrat.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  :root { --bg:#05060a; --fg:#eef1f6; --mute:#8b93a3; --line:rgba(238,241,246,.14); --red:#d0162f; --blue:#4c7dff; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { background:var(--bg); color:var(--fg); font-family:Montserrat, system-ui, sans-serif; font-weight:300; -webkit-font-smoothing:antialiased; }
+  body { overflow-x:hidden; }
+  canvas#gl { position:fixed; inset:0; width:100vw; height:100vh; height:100dvh; display:block; z-index:0; }
+  #story { height:800vh; position:relative; z-index:1; pointer-events:none; }
+
+  header { position:fixed; top:0; left:0; right:0; z-index:8; display:flex; justify-content:space-between; align-items:center;
+           padding:20px 24px; font-size:10px; letter-spacing:.32em; text-transform:uppercase; mix-blend-mode:difference; }
+  .brand { font-weight:500; font-size:12px; letter-spacing:.42em; }
+  .brand i { font-style:normal; color:var(--red); }
+  .meta { color:var(--mute); display:flex; gap:18px; align-items:center; }
+  .meta b { font-weight:400; color:var(--fg); font-variant-numeric:tabular-nums; }
+
+  nav.dots { position:fixed; right:20px; top:50%; transform:translateY(-50%); z-index:7; display:flex; flex-direction:column; gap:14px; }
+  nav.dots a { display:flex; align-items:center; justify-content:flex-end; gap:10px; font-size:9px; letter-spacing:.3em; text-transform:uppercase;
+               color:var(--mute); text-decoration:none; cursor:pointer; }
+  nav.dots a span { opacity:0; transition:opacity .3s; }
+  nav.dots a::after { content:""; width:14px; height:1px; background:var(--mute); transition:all .3s; }
+  nav.dots a.on { color:var(--fg); }
+  nav.dots a.on span { opacity:1; }
+  nav.dots a.on::after { width:28px; background:var(--red); }
+  @media (max-width:700px) { nav.dots a span { display:none; } nav.dots { right:12px; } }
+
+  .sec { position:fixed; z-index:4; left:24px; right:24px; bottom:10vh; opacity:0; pointer-events:none; max-width:500px; will-change:opacity,transform; }
+  .sec.right { left:auto; text-align:right; }
+  .sec.top { bottom:auto; top:12vh; }
+  .sec.center { left:50%; right:auto; text-align:center; width:min(92vw,760px); max-width:none; }
+  .eyebrow { font-size:10px; letter-spacing:.42em; text-transform:uppercase; color:var(--mute); margin-bottom:16px; display:flex; gap:12px; align-items:center; }
+  .sec.right .eyebrow { justify-content:flex-end; }
+  .sec.center .eyebrow { justify-content:center; }
+  .eyebrow::before { content:""; width:24px; height:1px; background:var(--red); }
+  h1 { font-weight:200; font-size:clamp(46px,10vw,128px); line-height:.92; letter-spacing:-.02em; }
+  h1 em { font-style:normal; font-weight:500; }
+  h2 { font-weight:200; font-size:clamp(32px,6vw,64px); line-height:1; letter-spacing:-.01em; margin-bottom:16px; }
+  h2 em { font-style:normal; font-weight:500; }
+  p.lead { font-size:14px; line-height:1.65; color:#b8bfcc; max-width:440px; }
+  .sec.right p.lead { margin-left:auto; }
+  .sec.center p.lead { margin:0 auto; }
+  .nums { display:grid; grid-template-columns:repeat(2, auto); gap:22px 38px; margin-top:24px; }
+  .sec.right .nums { justify-content:end; }
+  .nums div b { display:block; font-weight:200; font-size:clamp(34px,6vw,58px); line-height:1; font-variant-numeric:tabular-nums; }
+  .nums div b sup { font-size:.32em; font-weight:400; letter-spacing:.1em; vertical-align:top; margin-left:4px; color:var(--mute); }
+  .nums small { display:block; margin-top:6px; font-size:9px; letter-spacing:.3em; text-transform:uppercase; color:var(--mute); }
+  .scrollcue { margin-top:34px; font-size:9px; letter-spacing:.4em; text-transform:uppercase; color:var(--mute); }
+  .scrollcue::after { content:""; display:block; width:1px; height:46px; margin:14px auto 0; background:linear-gradient(var(--fg), transparent); animation:cue 2s infinite; transform-origin:top; }
+  @keyframes cue { 0%{transform:scaleY(0)} 60%{transform:scaleY(1)} 100%{transform:scaleY(1); opacity:0} }
+
+
+  #specs { position:relative; z-index:6; background:linear-gradient(180deg, rgba(5,6,10,0) 0, var(--bg) 160px); padding:180px 24px 60px; }
+  .wrap { max-width:1080px; margin:0 auto; }
+  #specs h2 { margin-bottom:10px; }
+  #specs .sub { color:var(--mute); font-size:13px; margin-bottom:46px; line-height:1.6; max-width:620px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:0 48px; }
+  .group { margin-bottom:40px; }
+  .group h3 { font-size:10px; font-weight:500; letter-spacing:.42em; text-transform:uppercase; color:var(--fg); padding-bottom:14px; border-bottom:1px solid var(--fg); display:flex; justify-content:space-between; }
+  .group h3 span { color:var(--red); }
+  .row { display:flex; justify-content:space-between; gap:20px; padding:13px 0; border-bottom:1px solid var(--line); font-size:13px; }
+  .row dt { color:var(--mute); }
+  .row dd { text-align:right; color:var(--fg); font-weight:400; }
+  footer { border-top:1px solid var(--line); margin-top:30px; padding-top:28px; font-size:11px; line-height:1.7; color:var(--mute); }
+  footer a { color:#b8bfcc; }
+  .btn { display:inline-flex; align-items:center; gap:12px; margin-top:26px; padding:15px 28px; border:1px solid var(--fg); color:var(--fg); background:transparent;
+         font:inherit; font-size:10px; letter-spacing:.34em; text-transform:uppercase; cursor:pointer; pointer-events:auto; transition:all .3s; }
+  .btn:hover { background:var(--fg); color:var(--bg); }
+  @media (max-width: 520px) {
+    #signal-demo, #spoiler-toggle { min-height:44px; padding:12px 10px; margin-top:12px; letter-spacing:.1em; }
+  }
+  #signal-demo:disabled, #spoiler-toggle:disabled { visibility:hidden; }
+  #inside { right:auto; max-width:min(320px,calc(100vw - 86px)); }
+  #inside h2 { font-size:clamp(29px,4.5vw,48px); }
+  #inside[data-inspection] :is(.eyebrow, h2, .lead) { display:none; }
+  .inspection-options { display:flex; gap:8px; flex-wrap:wrap; }
+  #reference { display:none; color:#fff; font-size:11px; letter-spacing:.06em; padding:10px; margin-top:16px; pointer-events:auto; background:#08090ed9; }
+  [data-inspect="cabin"][aria-pressed="true"] + #reference { display:inline-flex; align-items:center; }
+  .inspection-options[hidden] { display:none; }
+  .inspection-options .btn { letter-spacing:.16em; margin-top:16px; padding:10px 15px; background:var(--bg); }
+  .inspection-options .btn[aria-pressed="true"] { background:var(--fg); color:var(--bg); }
+
+  #intro { position:fixed; inset:0; z-index:20; background:var(--bg); display:flex; flex-direction:column; align-items:center; justify-content:center; transition:opacity .45s ease; }
+  #intro .bar { width:160px; height:1px; background:var(--line); margin-top:22px; overflow:hidden; }
+  #intro .bar i { display:block; height:100%; width:0; background:var(--red); }
+  #intro .w { font-size:10px; letter-spacing:.5em; text-transform:uppercase; color:var(--mute); }
+  #startWrap { display:none; flex-direction:column; align-items:center; gap:26px; }
+  #intro.ready #startWrap { display:flex; } #intro.ready .w, #intro.ready .bar { display:none; }
+  #startBtn { width:132px; height:132px; border-radius:50%; border:1px solid rgba(238,241,246,.35); background:radial-gradient(circle at 50% 40%, #1a1d26, #07080c 70%);
+    color:var(--fg); font:inherit; font-size:10px; letter-spacing:.32em; text-transform:uppercase; cursor:pointer; position:relative; box-shadow:0 0 0 8px rgba(255,255,255,.03), 0 0 40px rgba(208,22,47,.15); transition:transform .15s; }
+  #startBtn::before { content:""; position:absolute; inset:10px; border-radius:50%; border:1px solid rgba(208,22,47,.6); animation:pulse 2.2s infinite; }
+  #startBtn:active { transform:scale(.95); }
+  #startBtn b { display:block; font-weight:500; font-size:13px; letter-spacing:.24em; margin:4px 0; }
+  @keyframes pulse { 0%,100%{ opacity:.35; box-shadow:0 0 0 0 rgba(208,22,47,.0);} 50%{ opacity:1; box-shadow:0 0 22px 2px rgba(208,22,47,.45);} }
+  #quiet { background:none; border:0; color:var(--mute); font:inherit; font-size:9px; letter-spacing:.3em; text-transform:uppercase; cursor:pointer; }
+  #sndBtn { background:none; border:1px solid rgba(238,241,246,.3); color:inherit; font:inherit; font-size:9px; letter-spacing:.25em; text-transform:uppercase; padding:5px 10px; border-radius:99px; cursor:pointer; }
+  #skip-intro { position:fixed; z-index:21; right:20px; bottom:calc(20px + env(safe-area-inset-bottom));
+    min-height:44px; padding:0 18px; border:1px solid #ffffff47; border-radius:24px; background:#090b10c9;
+    color:var(--fg); font:500 12px Montserrat,sans-serif; cursor:pointer; }
+  #skip-intro:hover, #skip-intro:focus-visible { background:#272931; }
+  body.opening :is(header, nav.dots, .sec) { visibility:hidden; }
+  @media (prefers-reduced-motion:reduce) {
+    #intro { transition:none; }
+    #startBtn::before { animation:none; }
+  }
+  #intro.hide { opacity:0; pointer-events:none; }
+  #err { display:none; position:fixed; inset:0; z-index:30; background:var(--bg); padding:40px; text-align:center; align-items:center; justify-content:center; color:var(--mute); }
+</style>
+<link rel="stylesheet" href="test/studio.css?v=xray1">
+</head>
+<body class="opening waiting">
+<dialog id="panorama" aria-label="360° interior view" aria-describedby="cab-help">
+  <div class="cab-bar">
+    <button id="exit-look" type="button" autofocus>‹ Back</button>
+    <div class="cab-tools">
+      <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+      <button type="button" id="reset-look">Reset</button>
+      <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+    </div>
+  </div>
+  <div class="cab-bottom">
+    <p id="cab-help">Drag to look around · Pinch or scroll to zoom</p>
+    <div class="seat-list" role="group" aria-label="Seat">
+      <button type="button" data-seat="driver">Driver</button>
+      <button type="button" data-seat="passenger">Passenger</button>
+      <button type="button" data-seat="rear">Rear seats</button>
+    </div>
+  </div>
+</dialog>
+<canvas id="gl"></canvas>
+<style>
+  #gl.orbit {cursor:grab;touch-action:pan-y pinch-zoom}
+  #gl.orbit:active {cursor:grabbing}
+  #orbitTools:not([hidden]) {position:fixed;z-index:6;left:50%;transform:translateX(-50%);bottom:5dvh;
+    display:flex;align-items:center;gap:3px;white-space:nowrap;padding:4px;border:1px solid #ffffff38;
+    border-radius:26px;background:#101218ed}
+  #orbitTools button {border:none;border-radius:24px;background:transparent;color:white;
+    font:500 12px Montserrat,system-ui;cursor:pointer;padding:0 13px;min-height:44px;min-width:44px}
+  #orbitTools button:is(:hover,:focus-visible) {background:#383a40}
+  #orbitTools button:disabled {color:#96989e;cursor:default}
+  body:has(#gl.orbit) .signature {visibility:hidden}
+  @media(max-height:650px){
+    [data-name="Overview"] h2 {font-size:clamp(21px,5vh,32px);margin:4px}
+    [data-name="Overview"] .eyebrow {margin-bottom:4px}
+    [data-name="Overview"] .lead {font-size:12px}
+    #orbitTools:not([hidden]) {bottom:2dvh}
+  }
+</style>
+<div id="orbitTools" role="group" aria-label="Overview camera and panels" hidden>
+  <button id="orbitLeft" aria-label="Rotate left">←</button>
+  <button id="orbitReset">Reset view</button>
+  <button id="orbitClose" disabled>Close all</button>
+  <button id="orbitRight" aria-label="Rotate right">→</button>
+</div>
+<div id="xrayTools" role="group" aria-label="Exploded view controls" hidden>
+  <button id="xrayOut" aria-label="Zoom out">−</button>
+  <button id="xrayReset" title="Reset view" aria-label="Reset camera">100%</button>
+  <button id="xrayIn" aria-label="Zoom in">+</button>
+  <button id="xrayLabels" aria-pressed="true">Labels</button>
+</div>
+<div id="component" role="group" aria-label="Part controls" hidden>
+  <button id="returnCar">‹ &nbsp; Back to car</button>
+  <div class="componentBottom">
+    <div class="componentChoice">
+      <button id="prevComponent" aria-label="Previous part">‹</button>
+      <select id="componentList" aria-label="Choose a part"></select>
+      <button id="nextComponent" aria-label="Next part">›</button>
+    </div>
+    <div class="componentTools">
+      <button id="smallerPart" aria-label="Zoom out">−</button>
+      <span>Drag to rotate</span>
+      <button id="largerPart" aria-label="Zoom in">+</button>
+      <button id="resetPart">Reset</button>
+    </div>
+  </div>
+</div>
+<div id="intro"><div class="w">Loading</div><div class="bar"><i id="introBar"></i></div>
+  <div id="startWrap"><button id="startBtn">Engine<b>Start</b>Stop</button><button id="quiet">No sound</button></div></div>
+<button type="button" id="skip-intro" hidden>Skip intro ›</button>
+<div id="err" role="alert"><div>Could not load the 3D scene.<br>
+  <button type="button" class="btn" onclick="location.reload()">Retry</button></div></div>
+
+<button type="button" id="mixBtn" aria-label="Sound mixer" aria-haspopup="dialog" aria-controls="mixer" title="Sound mixer">
+  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+    <path d="M2 5h4m5 0h11M2 12h11m5 0h4M2 19h6m5 0h9"/>
+    <circle cx="8.5" cy="5" r="2.5"/><circle cx="15.5" cy="12" r="2.5"/><circle cx="10.5" cy="19" r="2.5"/>
+  </svg>
+</button>
+<dialog id="mixer" aria-labelledby="mixTitle">
+  <form method="dialog">
+    <div class="mixHead"><h2 id="mixTitle">Sound mixer</h2><button aria-label="Close mixer" autofocus>×</button></div>
+    <div id="levels"></div>
+    <div class="mixActions"><button type="button" id="mixMute" hidden>Mute</button><button type="button" id="mixReset">Reset</button></div>
+  </form>
+</dialog>
+<header>
+  <div class="brand" aria-label="RS 7">RS 7</div>
+  <div class="meta">
+    <button id="sndBtn" type="button" aria-label="Engine sound" aria-pressed="false">Sound off</button>
+    <button id="menuBtn" type="button" aria-haspopup="dialog" aria-controls="chapters">Menu</button>
+  </div>
+</header>
+<div class="signature">Mansory · Local preview</div>
+<button class="counter" type="button" aria-label="Choose chapter"><b id="pct">01</b> / 06</button>
+<dialog id="details" aria-label="Explore parts">
+  <div class="detailTop">
+    <div class="eyebrow">Mansory · Component view</div>
+    <button type="button" id="leaveParts" autofocus>Back <span aria-hidden="true">×</span></button>
+  </div>
+  <div class="partTabs">
+    <button data-part-view="lamp" aria-pressed="true">Headlight</button>
+    <button data-part-view="rear" aria-pressed="false">Rear lights</button>
+    <button data-part-view="wheel" aria-pressed="false">Wheel</button>
+    <button data-part-view="body" aria-pressed="false">Body</button>
+    <button data-part-view="wing" aria-pressed="false">Spoiler</button>
+  </div>
+  <div id="partDrag" aria-hidden="true"></div>
+  <div class="partControls">
+    <div data-panel="lamp">
+      <div class="opticTools">
+        <select aria-label="Headlight finish" id="opticStyle">
+          <option value="black">Black Crystal</option>
+          <option value="ice">Ice Blue</option>
+          <option value="titanium">Titanium</option>
+        </select>
+        <a href="test/optics/">Original optics ↗</a>
+      </div>
+      <div class="lightModes">
+        <button data-mode="off">Off</button><button data-mode="running">DRL</button>
+        <button data-mode="beam" aria-pressed="true">Beam</button><button data-mode="signal">Signal</button>
+      </div>
+    </div>
+    <div data-panel="rear" hidden>
+      <div class="lightModes rearViews" role="group" aria-label="Black Crystal Red camera">
+        <button data-rear-view="-1">Left lens</button><button data-rear-view="0">Full rear</button><button data-rear-view="1">Right lens</button>
+      </div>
+      <div class="lightModes rearModes" role="group" aria-label="Black Crystal Red lighting">
+        <button data-rear-mode="welcome">Welcome</button><button data-rear-mode="running">Running</button><button data-rear-mode="brake">Brake</button>
+        <button data-rear-mode="left">← Left</button><button data-rear-mode="hazard">Hazards</button><button data-rear-mode="right">Right →</button>
+        <button data-rear-mode="reverse">Reverse</button><button data-rear-mode="home">Coming Home</button><button data-rear-mode="off">Off</button>
+      </div>
+    </div>
+    <div data-panel="wheel" hidden>
+      <label>Steering <input type="range" id="wheelTurn" min="-25" max="25" value="0"><output for="wheelTurn"></output></label>
+      <label>Rotation <input type="range" id="wheelSpin" min="0" max="360" value="0"><output for="wheelSpin"></output></label>
+    </div>
+    <div data-panel="body" hidden>
+      <p id="bodyTitle">Hood &amp; tailgate</p>
+      <div class="lightModes">
+        <button id="v8Btn" aria-pressed="false" aria-label="V8 close-up">V8</button>
+        <button id="hoodBtn" aria-pressed="false">Hood</button>
+        <button id="hatchBtn" aria-pressed="false">Tailgate</button>
+        <button id="bothBtn">Open both</button>
+      </div>
+    </div>
+    <div data-panel="wing" hidden>
+      <p>Active rear spoiler</p>
+      <label>Extension <input type="range" id="wingLift" min="0" max="100" value="100"><output for="wingLift"></output></label>
+    </div>
+    <div class="partTools"><button id="partOut" aria-label="Zoom out">−</button><span>Drag to look around</span><button id="partIn" aria-label="Zoom in">+</button><button id="partReset">Reset</button></div>
+  </div>
+</dialog>
+<dialog id="chapters" aria-label="Explore the RS 7">
+  <button id="closeMenu" type="button" autofocus>Close</button>
+  <div id="motionMode" role="group" aria-label="Presentation">
+    <button type="button" value="classic">Classic</button>
+    <button type="button" value="cinema">Cinema</button>
+  </div>
+  <div class="sceneSettings">
+    <label>Environment<select id="environment">
+      <option value="dark">Dark Studio</option><option value="white">White Studio</option>
+      <option value="city">Night City</option><option value="sunset">Sunset</option>
+      <option value="showroom">Showroom</option>
+    </select></label>
+    <label>Graphics<select id="graphics">
+      <option value="auto">Auto</option><option value="eco">Eco</option>
+      <option value="high">High</option><option value="ultra">Ultra</option>
+    </select></label>
+    <label hidden>Resolution<select id="resolution">
+      <option value="adaptive">Adaptive HD</option>
+      <option value="standard">Standard</option><option value="sharp">Sharp</option>
+    </select></label>
+    <label hidden>Lens blur (Ultra)<select id="lensBlur">
+      <option value="off">Off</option><option value="on">On</option>
+    </select></label>
+    <label hidden>Anti-aliasing<select id="aa">
+      <option value="auto">Auto</option><option value="smaa">SMAA</option>
+      <option value="trial">Try MSAA 4×</option>
+    </select></label>
+    <span id="graphicsStatus" role="status"></span>
+  </div>
+  <nav class="dots" id="dots" aria-label="Chapters"></nav>
+  <button type="button" id="cabinMenu" class="explore" aria-haspopup="dialog">Explore cabin</button>
+  <a href="index-original.html" style="color:inherit;display:block;padding:12px 0">Original Main Demo ↗</a>
+  <a href="test/" style="color:inherit;display:block;padding:12px 0">Original Test Demo ↗</a>
+  <a id="engineCompare" style="color:inherit;display:block;padding:12px 0"></a>
+  <button type="button" id="partsMenu">Explore parts</button>
+  <button type="button" id="specLink" data-number="↓">Technical data</button>
+</dialog>
+
+<section class="sec center top" data-r="0,0,0.06,0.1" data-name="Start">
+  <h1>Sportback</h1><div class="edition">Performance</div>
+  <button id="partsStart" class="btn" type="button">Explore parts</button>
+  <div class="scrollcue">Scroll to explore</div>
+</section>
+
+<section class="sec" data-r="0.12,0.16,0.27,0.31" data-name="Design" data-focus="0.25">
+  <div class="eyebrow">02 — Silhouette</div>
+  <h2>A coupé with <em>five</em> doors</h2>
+  <p class="lead">5,009 mm long, with a roofline that flows smoothly into the tail. At 100 km/h a spoiler extends from the boot lid.</p>
+  <button type="button" class="btn" id="spoiler-toggle" disabled>Retract spoiler</button>
+  <button type="button" class="btn" id="signal-demo" disabled>Indicators</button>
+</section>
+
+<section class="sec top" id="inside" data-r="0.33,0.38,0.48,0.53" data-name="Inside" data-focus="0.43">
+  <div class="eyebrow">03 — Inside</div>
+  <h2>Under the <em>body</em></h2>
+  <p class="lead">Explore the cabin and the 4.0 TFSI V8. Its twin turbochargers sit between the two cylinder banks.</p>
+  <div class="inspection-options" id="inspection-options" hidden>
+    <button type="button" class="btn" id="browseComponents">Parts 360°</button>
+    <button type="button" class="btn" data-inspect="engine" aria-pressed="false">Engine</button>
+    <button type="button" class="btn" data-inspect="cabin" aria-pressed="false">Cabin</button>
+    <a id="reference" target="_blank" rel="noopener" href="https://www.audi.com/en/images/detail/audi-rs-7-sportback-performance-until-2025-117776">Audi photo</a>
+  </div>
+  <div id="pickHint" hidden>Drag to rotate · Tap a part to inspect</div>
+</section>
+
+<section class="sec" data-r="0.55,0.59,0.69,0.73" data-name="Performance">
+  <div class="eyebrow">04 — Performance</div>
+  <h2>Pure <em>thrust</em></h2>
+  <div class="nums">
+    <div><b data-to="630">0<sup>hp</sup></b><small>at 6,000 rpm</small></div>
+    <div><b data-to="850">0<sup>Nm</sup></b><small>2,300–4,500 rpm</small></div>
+    <div><b data-to="3.4" data-dec="1">0<sup>s</sup></b><small>0–100 km/h</small></div>
+    <div><b data-to="305">0<sup>km/h</sup></b><small>with RS Dynamic package plus</small></div>
+  </div>
+</section>
+
+<section class="sec right" data-r="0.75,0.79,0.86,0.9" data-name="Chassis">
+  <div class="eyebrow">05 — Chassis</div>
+  <h2>Grip on <em>22″</em></h2>
+  <p class="lead">285/30 R22 tyres, ceramic brakes with 440 mm front discs and all-wheel steering (optional). The air suspension is 50% stiffer than on the A7 and can raise the body by 20 mm.</p>
+</section>
+
+<section class="sec center top" data-r="0.92,0.96,2,3" data-name="Overview">
+  <div class="eyebrow">06 — Overview</div>
+  <h2>See it from <em>every angle</em></h2>
+  <p class="lead">Drag to rotate · Tap a door, hood or tailgate to open or close it</p>
+</section>
+
+<div class="label" data-part="engine">V8 4.0 TFSI biturbo</div>
+<div class="label" data-part="gearbox">8-speed tiptronic</div>
+<div class="label" data-part="diff">quattro · sport differential</div>
+<div class="label" data-part="strut">RS air suspension</div>
+<div class="label" data-part="battery">48 V mild hybrid</div>
+
+<div id="story"></div>
+
+<section id="specs" inert>
+  <div class="wrap">
+    <div class="eyebrow">Technical data</div>
+    <h2>All the <em>details</em></h2>
+    <p class="sub">Audi RS 7 Sportback performance, C8 generation. Data from official Audi materials. Specifications vary by market.</p>
+    <div class="grid">
+      <div>
+        <div class="group"><h3>Engine <span>01</span></h3>
+          <dl>
+            <div class="row"><dt>Type</dt><dd>V8 TFSI, twin-turbo</dd></div>
+            <div class="row"><dt>Displacement</dt><dd>3,996 cc</dd></div>
+            <div class="row"><dt>Bore × stroke</dt><dd>86.0 × 86.0 mm</dd></div>
+            <div class="row"><dt>Compression ratio</dt><dd>9.7 : 1</dd></div>
+            <div class="row"><dt>Power</dt><dd>463 kW / 630 hp at 6,000 rpm</dd></div>
+            <div class="row"><dt>Torque</dt><dd>850 Nm at 2,300–4,500 rpm</dd></div>
+            <div class="row"><dt>Boost pressure</dt><dd>2.6 bar (2.4 on the base car)</dd></div>
+            <div class="row"><dt>Hybrid</dt><dd>Mild, 48 V</dd></div>
+            <div class="row"><dt>Cylinder deactivation</dt><dd>Yes (COD)</dd></div>
+          </dl>
+        </div>
+        <div class="group"><h3>Drivetrain <span>02</span></h3>
+          <dl>
+            <div class="row"><dt>Gearbox</dt><dd>8-speed tiptronic</dd></div>
+            <div class="row"><dt>Drive</dt><dd>All-wheel, quattro</dd></div>
+            <div class="row"><dt>Centre diff</dt><dd>Self-locking</dd></div>
+            <div class="row"><dt>Rear diff</dt><dd>quattro sport — splits torque between the rear wheels</dd></div>
+          </dl>
+        </div>
+        <div class="group"><h3>Performance <span>03</span></h3>
+          <dl>
+            <div class="row"><dt>0–100 km/h</dt><dd>3.4 s</dd></div>
+            <div class="row"><dt>Top speed</dt><dd>250 / 280 / 305 km/h</dd></div>
+            <div class="row"><dt>Fuel use (combined)</dt><dd>12.0–12.5 l/100 km</dd></div>
+            <div class="row"><dt>CO₂ (combined)</dt><dd>273–284 g/km</dd></div>
+          </dl>
+        </div>
+      </div>
+      <div>
+        <div class="group"><h3>Chassis <span>04</span></h3>
+          <dl>
+            <div class="row"><dt>Suspension</dt><dd>RS adaptive air suspension</dd></div>
+            <div class="row"><dt>Stiffness</dt><dd>50% higher than the A7</dd></div>
+            <div class="row"><dt>Lift mode</dt><dd>+20 mm at low speed</dd></div>
+            <div class="row"><dt>Option</dt><dd>RS sport suspension plus with DRC</dd></div>
+            <div class="row"><dt>Steering</dt><dd>Progressive; optional all-wheel steering</dd></div>
+            <div class="row"><dt>Track front / rear</dt><dd>1,668 / 1,650 mm</dd></div>
+          </dl>
+        </div>
+        <div class="group"><h3>Wheels &amp; brakes <span>05</span></h3>
+          <dl>
+            <div class="row"><dt>Standard</dt><dd>21″, 275/35 tyres</dd></div>
+            <div class="row"><dt>Option</dt><dd>22″, 285/30 R22 tyres</dd></div>
+            <div class="row"><dt>Brakes</dt><dd>RS ceramic (optional)</dd></div>
+            <div class="row"><dt>Front discs</dt><dd>440 mm</dd></div>
+            <div class="row"><dt>Caliper colour</dt><dd>Grey, red or blue</dd></div>
+          </dl>
+        </div>
+        <div class="group"><h3>Body <span>06</span></h3>
+          <dl>
+            <div class="row"><dt>Length</dt><dd>5,009 mm</dd></div>
+            <div class="row"><dt>Width incl. mirrors</dt><dd>2,118 mm</dd></div>
+            <div class="row"><dt>Kerb weight</dt><dd>2,065 kg</dd></div>
+            <div class="row"><dt>Spoiler</dt><dd>Extends at 100 km/h</dd></div>
+            <div class="row"><dt>Headlights</dt><dd>HD Matrix LED + laser (optional)</dd></div>
+          </dl>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="btn explore" aria-haspopup="dialog" aria-controls="panorama">Explore cabin</button>
+    <button class="btn" id="toTop">Back to top ↑</button>
+    <footer>
+      Unofficial fan project, made for fun. Not affiliated with AUDI AG. Audi, RS 7, quattro and tiptronic are trademarks of AUDI AG.
+      Mansory body and lights from the J.mods RS7 C8 mod, local experiment. Wheels from <a href="https://sketchfab.com/3d-models/audi-rs7-54001647c1084605aad7525370d93bb8">“Audi RS7”</a> by <a href="https://sketchfab.com/PisanoIndustries">Pisano Industries</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Changes: model simplified, split into parts, recoloured, animations added.<br><br>
+      Cabin adapted from <a href="https://sketchfab.com/3d-models/2020-audi-rs7-sportback-61dd9575a8c645558aa912042af0cfc1">2020 Audi RS7 Sportback</a> by <a href="https://sketchfab.com/ddiaz-design">Ddiaz Design</a>. Interior extracted, roof lining separated, compressed and fitted to the Sportback body. Adapted cabin and combined model licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>.<br>Engine audio uses recorded samples. RPM is calculated using the <a href="https://uploads.audi-mediacenter.com/system/production/car_motorizations/1371/file_en/7aec02a9f1cabe15f8d39f349a157b591647bf7e/eTD-Audi-RS7-Sportback-Performance-463kW_240613.pdf">Audi RS 7 Sportback performance technical data</a>. The mod engine uses a simplified lower block. The transmission, suspension and other X-ray components are illustrative.<br>
+      Lighting: <a href="https://polyhaven.com/a/studio_small_08">Studio Small 08</a> by Sergej Majboroda, CC0. Resampled and exposure-adjusted.<br>
+      Sources: <a href="https://www.audi-mediacenter.com/en/rs-7-sportback-38/technical-data">Audi MediaCenter</a> ·
+      <a href="https://www.audi.com/en/high-performance-at-its-most-beautiful-the-audi-rs-7-sportback-and-the-rs-7-sportback-performance-12082/suspension-12093">Audi — suspension</a> ·
+      <a href="https://www.audi.com/en/the-new-audi-rs-7-sportback-high-performance-at-its-most-beautiful-12082/engine-12090">Audi — engine</a>
+    </footer>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="model-loader.js?v=1"></script>
+<script src="decoder.js"></script>
+<script src="test/engine-audio.js?v=mix1"></script>
+<script src="mansory/rear-lights.js?v=3"></script>
+<script src="test/vendor/gsap.min.js"></script>
+<script src="test/xray.js?v=1"></script>
+<script src="mansory/inspect.js?v=engine1"></script>
+<script src="mansory/overview.js?v=2"></script>
+<script src="test/cinema.js?v=2"></script>
+<script src="studio-light.js"></script>
+<script src="mansory/studio.js?v=1"></script>
+</body>
+</html>

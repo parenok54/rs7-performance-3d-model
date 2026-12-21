@@ -2407,9 +2407,11 @@ function frame(now) {
   if (useModel) {
     const xr = ex;
     dtGroup.userData.trim.visible = bodyView && panelRig.hood.travel > 0;
-    dtGroup.userData.runningGear.visible = inspection !== 'engine';
+    const showXray = xr > 0.01 && inspection !== 'cabin';
+    // Opening the hood reveals the engine and radiators, not the rear electrics.
+    dtGroup.userData.runningGear.visible = showXray && inspection !== 'engine';
     dtGroup.userData.insert.visible = inspection !== 'engine';
-    dtGroup.visible = (xr > 0.01 && inspection !== 'cabin') || panelRig.hood.travel > 0;
+    dtGroup.visible = showXray || panelRig.hood.travel > 0;
     ghostMats.forEach(m => {
       const o = m.userData.op, tr = m.userData.op < 1;
       if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; }

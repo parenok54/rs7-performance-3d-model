@@ -1729,7 +1729,9 @@ const panorama = document.getElementById('panorama');
 const exploreButtons = document.querySelectorAll('.explore');
 const seatButtons = panorama.querySelectorAll('[data-seat]');
 const eye = new T.PerspectiveCamera(64, 1, .012, 50);
+let drive;
 const seats = {
+  drive: [-.11,1.115,-.365,.17,-.305],
   driver: [-.13, 1.115, -.34, .26, -.29],
   passenger: [-.13, 1.115, .34, -.30, -.27],
   rear: [-.85, 1.09, 0, 0, -.16]
@@ -1738,7 +1740,9 @@ let seat = 'driver', yaw = 0, pitch = 0, magnification = 1;
 let lookDirty = true, cabinAspect = 0, scrollFraction = 0;
 const fingers = new Map();
 function chooseSeat(name) {
+  if(seat==='drive' && name!=='drive')drive.exit();
   seat = name;
+  if(name==='drive')drive.enter();
   const [x,y,z,heading,elevation] = seats[name];
   eye.position.set(x,y,z);
   yaw = heading; pitch = elevation; magnification = 1;
@@ -1806,21 +1810,31 @@ exploreButtons.forEach(b => b.onclick = () => {
   panorama.showModal();
 });
 panorama.onclose = () => {
+  if(seat==="drive")drive.exit();
   fingers.clear();
   document.documentElement.classList.remove('in-cabin');
   scrollTo(0,scrollFraction * (story.offsetHeight-innerHeight));
   clock.getDelta();
 };
 function drawPanorama() {
+  const driving=seat==="drive";
+  if(driving && drive.tick())lookDirty=true;
   if (!lookDirty && cabinAspect === camera.aspect) return;
   lookDirty = false;
   cabinAspect = eye.aspect = camera.aspect;
   eye.fov = T.MathUtils.radToDeg(2*Math.atan(Math.max(.54,.69/eye.aspect)));
-  eye.zoom = magnification;
+  eye.zoom = magnification * (driving ? T.MathUtils.clamp(1.7-eye.aspect*.78,1,1.35) : 1);
   eye.updateProjectionMatrix();
   const flat = Math.cos(pitch);
   eye.lookAt(eye.position.x + flat*Math.cos(yaw), eye.position.y + Math.sin(pitch),
     eye.position.z + flat*Math.sin(yaw));
+  if(driving){
+    car.visible=false;
+    drive.group.visible=true;
+    try { renderer.render(scene,eye); }
+    finally { drive.group.visible=false; car.visible=true; }
+    return;
+  }
   const interior = parts.m_interior;
   // Keep the existing studio visible through the windows.
   const offset = interior.position.clone();
@@ -2084,7 +2098,7 @@ function tuneGraphics(fps, limit) {
 const mixBtn = document.getElementById('mixBtn');
 const mixMute = document.getElementById('mixMute');
 const mixKey = 'rs7.mansory.mix.v1';
-const channels = [['master','Master',72], ['ignition','Ignition',100], ['idle','Idle',100], ['drive','Acceleration',100]];
+const channels = [['master','Master',50], ['ignition','Ignition',100], ['idle','Idle',100], ['drive','Acceleration',100]];
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(mixKey)) || {}; } catch {}
 const sliders = channels.map(([name, label, initial]) => {
@@ -2124,21 +2138,24 @@ mixer.onclick = e => { if (e.target === mixer) mixer.close(); };
 for (const event of ['pointermove','pointerdown','touchstart','touchmove']) {
   mixer.addEventListener(event, e => e.stopPropagation());
 }
+function syncAudio(){
+  engineAudio.setMuted(muted || document.hidden || drive?.engineOff());
+}
 function setMuted(value) {
   muted = value;
   mixMute.textContent = muted ? "Unmute" : "Mute";
   sndBtn.textContent = muted ? 'Sound off' : 'Sound on';
   sndBtn.setAttribute('aria-pressed', String(!muted));
-  engineAudio.setMuted(muted || document.hidden);
+  syncAudio();
   if (!muted && ready) {
     engineAudio.enable().then(enabled => {
       if (!enabled && !muted) setMuted(true);
-      else engineAudio.setMuted(muted || document.hidden);
+      else syncAudio();
     });
   }
 }
 sndBtn.addEventListener('click', () => setMuted(!muted));
-document.addEventListener('visibilitychange', () => engineAudio.setMuted(muted || document.hidden));
+document.addEventListener('visibilitychange', () => syncAudio());
 const skipIntro = document.getElementById('skip-intro');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const overview=createOverview(T,canvas,car,camera,parts,reducedMotion);
@@ -2282,7 +2299,15 @@ function frame(now) {
     componentViewer.draw(now);
     return;
   }
-  if (panorama.open) { resize(); drawPanorama(); return; }
+  if (panorama.open) {
+    resize();
+    // A direct cabin link can pause the intro while its exposure is still zero.
+    const exposure=renderer.toneMappingExposure;
+    renderer.toneMappingExposure=.95;
+    try { drawPanorama(); }
+    finally { renderer.toneMappingExposure=exposure; }
+    return;
+  }
   const max = Math.max(1, story.offsetHeight - innerHeight);
   const target = T.MathUtils.clamp(scrollY / max, 0, 1);
   const staticView = light && wake === 1 && !down && Math.abs(target - cur) < 0.001 &&
@@ -2376,7 +2401,7 @@ function frame(now) {
   Object.values(parts).forEach(o => { const d = o.userData.delay || 0; const e = d ? ss(d, 1, ex) : ex; o.position.copy(o.userData.base).addScaledVector(o.userData.ex, e); });
   const bodyView = viewing && part === 'body';
   const orbit = !viewing && p >= .96 && scrollY <= max+90 && openingTime>=6.6;
-  overview.update(orbit,raw);
+  overview.update(orbit,raw,ex>0);
   posePanels(bodyView || orbit,raw,bodyView ? panels : overview.open);
   drivetrain.forEach(k => { if (parts[k]) parts[k].visible = true; });
   if (useModel) {
@@ -2519,15 +2544,21 @@ function frame(now) {
 // Keep the intro opaque until the actual model has rendered its first frame.
 loadRS7([
   {url: 'mansory/Mansory.glb?v=2', bytes: 71614164},
-  {url: "abt/cabin.glb?v=1", bytes: 1383560}
-]).then(async ([body, cabin]) => {
+  {url: "abt/cabin.glb?v=1", bytes: 1383560},
+  {url:'mansory/controls.glb', bytes:901608}
+]).then(async ([body, cabin, controls]) => {
   await onModel(body, cabin.scene);
+  drive=createDrive(controls.scene,overview,{donor:cabin.scene,scene,finishCabin,syncAudio,sound:()=>!muted,toggleSound:()=>setMuted(!muted)});
   renderer.compile(scene, camera);
   await new Promise(requestAnimationFrame);
   frame(performance.now());
   introEl.classList.add('ready');
   const entryPart = new URLSearchParams(location.search).get('part');
-  if (entryPart === 'xray') {
+  if (entryPart === 'drive') {
+    go(false);
+    document.getElementById('cabinMenu').click();
+    chooseSeat('drive');
+  } else if (entryPart === 'xray') {
     go(false);
     skipOpening();
     cur = .43;

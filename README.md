@@ -7,8 +7,9 @@
 **[▶ Main Live Demo](https://parenok54.github.io/rs7-performance-3d-model/)** &nbsp; · &nbsp; [Test Demo](https://parenok54.github.io/rs7-performance-3d-model/test/) &nbsp; · &nbsp; [Alpha Demo](https://parenok54.github.io/rs7-performance-3d-model/alpha/) &nbsp; · &nbsp; [ABT archive](https://parenok54.github.io/rs7-performance-3d-model/abt/)
 
 <a href="https://parenok54.github.io/rs7-performance-3d-model/">
-  <img src="images/rs7-studio.jpg" width="100%" alt="Gloss black RS 7 Sportback in the dark studio, seen from the front three-quarter angle">
+  <img src="images/rs7-motion.gif" width="100%" alt="Gloss black RS 7 Sportback in the dark studio, seen from the front three-quarter angle">
 </a>
+<sub><a href="images/rs7-studio.jpg">View still image</a></sub>
 
 **4.0 TFSI V8** &nbsp; ⟋ &nbsp; **630 hp** &nbsp; ⟋ &nbsp; **850 Nm** &nbsp; ⟋ &nbsp; **0–100 km/h in 3.4 s**
 
@@ -22,7 +23,7 @@ Start with a single headlight. As the LED segments light up, the camera pulls ba
 
 <table>
 <tr>
-<td width="50%"><a href="https://parenok54.github.io/rs7-performance-3d-model/?optic=black"><img src="optics/black.jpg" width="100%" alt="Black Crystal projector lenses and running lights"></a></td>
+<td width="50%"><a href="https://parenok54.github.io/rs7-performance-3d-model/?optic=black"><img src="images/rs7-light-motion.gif" width="100%" alt="Black Crystal projector lenses and running lights"></a></td>
 <td width="50%"><a href="https://parenok54.github.io/rs7-performance-3d-model/?part=rear"><img src="images/rs7-rear.jpg" width="100%" alt="Black Crystal Red taillight on the RS 7"></a></td>
 </tr>
 <tr>

@@ -258,6 +258,13 @@
       <option value="auto">Auto</option><option value="eco">Eco</option>
       <option value="high">High</option><option value="ultra">Ultra</option>
     </select></label>
+    <label hidden>Resolution<select id="resolution">
+      <option value="adaptive">Adaptive HD</option>
+      <option value="standard">Standard</option><option value="sharp">Sharp</option>
+    </select></label>
+    <label hidden>Lens blur (Ultra)<select id="lensBlur">
+      <option value="off">Off</option><option value="on">On</option>
+    </select></label>
     <span id="graphicsStatus" role="status"></span>
   </div>
   <nav class="dots" id="dots" aria-label="Chapters"></nav>
@@ -435,11 +442,26 @@ const light = MOBILE || qArg === 'low';
 const Q = light
   ? { model:'car_c8v3_lite.js?v=lite-4', shadows:false, shadowMap:0, prMax:Math.min(devicePixelRatio,1.6),prMin:.85,seg:1 }
   : { model:'car_c8v3.js?v=c8-4', shadows:true, shadowMap:2048, prMax:Math.min(Math.max(devicePixelRatio,1.15),1.6),prMin:.8,seg:2 };
-const renderScaleLimit = () => Math.min(Q.prMax,Math.sqrt((light ? 850000 : 3100000) /
-  Math.max(1,canvas.clientWidth*canvas.clientHeight)));
+const resolution = document.getElementById('resolution');
+const lensBlur = document.getElementById('lensBlur');
+if (!light) {
+  resolution.parentElement.hidden = false;
+  restore(resolution);
+}
+function renderScaleLimit(mode = resolution.value) {
+  const sharp = !light && mode === 'sharp';
+  const hd = !light && mode === 'adaptive';
+  const budget = light ? 850000 : sharp ? 5000000 : hd ? 4150000 : 3100000;
+  const pixels = Math.max(1, canvas.clientWidth * canvas.clientHeight);
+  return Math.min(sharp ? 2 : hd ? 1.65 : Q.prMax, Math.sqrt(budget / pixels));
+}
+// Start HD at the original cost. Only sustained frame headroom unlocks supersampling.
+function initialScale() {
+  return renderScaleLimit(resolution.value === 'adaptive' ? 'standard' : resolution.value);
+}
 let renderer;
 try { renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: light ? 'default' : 'high-performance' }); } catch (e) { document.getElementById('err').style.display = 'flex'; return; }
-let pr = renderScaleLimit();
+let pr = initialScale();
 renderer.setPixelRatio(pr);
 renderer.outputEncoding = T.sRGBEncoding;
 renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -2458,7 +2480,7 @@ for (const event of ['pointerdown','pointermove','touchstart','touchmove']) {
 const xray = createXray(T,canvas);
 const componentViewer = createComponentViewer(T,car,floor,camera,canvas,cL,reflectionAmount,xray.drag,distance=>{
   const render=()=>renderer.render(scene,camera);
-  if(effects && activeQuality!=='eco')effects(render,activeQuality==='ultra',distance,true,reflectionAmount.value);
+  if(effects && activeQuality!=='eco')effects(render,activeQuality==='ultra',distance,lensBlur.value==='on',reflectionAmount.value);
   else render();
 });
 let savedView;
@@ -2638,13 +2660,24 @@ addEventListener('touchmove', e => { if (panorama.open || componentViewer.open |
 addEventListener('touchend', () => down = false);
 
 let viewWidth = 0, viewHeight = 0;
+let fAcc = 0, fN = 0, calm = 0, underLoad = 0;
+function resetSamples() {
+  fAcc = fN = calm = underLoad = 0;
+}
+function setScale(next) {
+  if (next === pr) return;
+  pr = next;
+  // Three resizes the drawing buffer here. desktop-fx reads it before each draw.
+  renderer.setPixelRatio(pr);
+}
 function resize() {
   const width = canvas.clientWidth, height = canvas.clientHeight;
   if (!width || !height || (width === viewWidth && height === viewHeight)) return;
   viewWidth = width;
   viewHeight = height;
+  if (!light) resetSamples();
   const limit = renderScaleLimit();
-  if (pr > limit) { pr = limit; renderer.setPixelRatio(pr); }
+  setScale(Math.min(limit, Math.max(Q.prMin, pr)));
   renderer.setSize(width, height, false);
   camera.aspect = width / height;
   const longEdge = light ? 256 : 512;
@@ -2760,11 +2793,13 @@ let effects=null, loadingFX=false, activeQuality='eco', slow=0, fast=0;
 const canEnhance=!light && renderer.capabilities.isWebGL2;
 function selectQuality(value) {
   slow=fast=0;
+  if (!light) resetSamples();
   activeQuality=effects?value:'eco';
   renderer.shadowMap.enabled=Q.shadows && activeQuality!=='eco';
   statusLine.textContent=light?(MOBILE?'Mobile · lightweight rendering':'Eco · lightweight rendering'):
     !canEnhance?'Eco · WebGL 2 unavailable':loadingFX?'Loading effects…':
-    ({eco:'Eco · native rendering',high:'High · SMAA, bloom and shadows',ultra:'Ultra · reflections and lens blur'})[activeQuality];
+    ({eco:'Eco · native rendering',high:'High · SMAA, bloom and shadows',
+      ultra:'Ultra · reflections · lens blur '+lensBlur.value})[activeQuality];
 }
 async function applyQuality() {
   if (!canEnhance || graphics.value==='eco') {selectQuality('eco');return;}
@@ -2784,13 +2819,28 @@ async function applyQuality() {
 if (!canEnhance) {
   graphics.innerHTML='<option value="eco">'+(MOBILE?'Mobile':'Eco')+'</option>';
   graphics.disabled=true;
-} else restore(graphics);
+} else {
+  restore(graphics);
+  lensBlur.parentElement.hidden = false;
+  restore(lensBlur);
+  lensBlur.onchange = () => {
+    remember(lensBlur.id, lensBlur.value);
+    selectQuality(activeQuality);
+  };
+}
+resolution.onchange = () => {
+  remember(resolution.id, resolution.value);
+  resetSamples();
+  slow = fast = 0;
+  setScale(initialScale());
+};
 graphics.onchange=()=>{remember(graphics.id,graphics.value);applyQuality();};
 applyQuality();
-function tuneGraphics(fps) {
+function tuneGraphics(fps, limit) {
   if (!effects || graphics.value!=='auto') return;
   slow=fps<39?slow+1:0;
-  fast=fps>56?fast+1:0;
+  // Recover fine edges before enabling another layer of effects.
+  fast=fps>56 && pr >= limit ? fast+1 : 0;
   if(slow>=2 && activeQuality!=='eco') selectQuality(activeQuality==='ultra'?'high':'eco');
   else if(fast>=8 && activeQuality!=='ultra') selectQuality(activeQuality==='eco'?'high':'ultra');
 }
@@ -2898,20 +2948,38 @@ let cur = 0, wspin = 0, wake = 0;
 const clock = new T.Clock();
 
 // ---------- Adaptive render scale ----------
-// measures real fps once a second; slow GPU -> render scale steps down by 0.25, plenty of headroom -> back up
-let fAcc = 0, fN = 0, calm = 0, drops = 0;
+// Count consecutive one-second windows. Give Auto time to settle after a tier change.
+if (!light) document.addEventListener('visibilitychange', resetSamples);
 function adapt(raw) {
-  if (!ready || document.hidden || raw > 1) return;
+  if (!ready || document.hidden || raw > 1) {
+    if (!light) resetSamples();
+    return;
+  }
   fAcc += raw; fN++;
   if (fAcc < 1) return;
   const fps = fN / fAcc; fAcc = 0; fN = 0;
   const limit = renderScaleLimit(), minimum = Math.min(Q.prMin, limit);
-  tuneGraphics(fps);
-  if (fps < (light ? 32 : 45)) {
-    calm = 0;
-    if (pr > minimum) { pr = Math.max(minimum, pr - 0.2); renderer.setPixelRatio(pr); drops++; }
-  } else if (fps > (MOBILE ? 48 : 57) && pr < limit && (MOBILE || drops < 2) && ++calm >= 4) {
-    pr = Math.min(limit, pr + 0.2); renderer.setPixelRatio(pr); calm = 0;
+  if (MOBILE) {
+    if (fps < 32) {
+      calm = 0;
+      setScale(Math.max(minimum, pr - .2));
+    } else if (fps > 48 && pr < limit && ++calm >= 4) {
+      setScale(Math.min(limit, pr + .2));
+      calm = 0;
+    }
+    return;
+  }
+  const previous = activeQuality;
+  tuneGraphics(fps, limit);
+  if (previous !== activeQuality) return;
+  underLoad = fps < (light ? 32 : 45) && pr > minimum ? underLoad + 1 : 0;
+  calm = fps > 57 && pr < limit ? calm + 1 : 0;
+  if (underLoad >= 2 || (underLoad && fps < 32)) {
+    setScale(Math.max(minimum, pr - .2));
+    resetSamples();
+  } else if (calm >= 4) {
+    setScale(Math.min(limit, pr + .1));
+    resetSamples();
   }
 }
 
@@ -2952,7 +3020,13 @@ let lastRender = -Infinity;
 function frame(now) {
   if (ready) requestAnimationFrame(frame);
   cinema.tick(now,componentViewer.open || !ready || menu.open || details.open || panorama.open || mixer.open);
-  if (componentViewer.open) { resize(); componentViewer.draw(now); clock.getDelta(); return; }
+  if (componentViewer.open) {
+    resize();
+    const raw = clock.getDelta();
+    if (!light) adapt(raw);
+    componentViewer.draw(now);
+    return;
+  }
   if (panorama.open) { resize(); drawPanorama(); return; }
   const max = Math.max(1, story.offsetHeight - innerHeight);
   const target = T.MathUtils.clamp(scrollY / max, 0, 1);
@@ -3180,7 +3254,7 @@ function frame(now) {
   if (effects && activeQuality !== 'eco' && reveal >= 1) {
     const detail = (viewing && (part !== 'body' || engineView)) || !!inspection;
     effects(() => renderOpening(reveal),activeQuality === 'ultra',camera.position.distanceTo(cL),
-      detail,reflectionAmount.value);
+      detail && lensBlur.value === 'on',reflectionAmount.value);
   } else renderOpening(reveal);
 }
 // Keep the intro opaque until the actual model has rendered its first frame.

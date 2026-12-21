@@ -114,6 +114,27 @@
   #err { display:none; position:fixed; inset:0; z-index:30; background:var(--bg); padding:40px; text-align:center; align-items:center; justify-content:center; color:var(--mute); }
 </style>
 <link rel="stylesheet" href="test/studio.css?v=xray1">
+<style>
+#driveTools {position:absolute;bottom:max(72px,calc(58px + env(safe-area-inset-bottom)));width:100%;pointer-events:none}
+.driveRow {display:flex;align-items:center;justify-content:center;gap:5px;margin-top:5px}
+.driveRow button {pointer-events:auto;touch-action:none;user-select:none}
+#panorama [data-signal][aria-pressed=true] {color:#61fb9c;background:#102219}
+#panorama [data-drive].held {background:#bc1832;color:white}
+#telemetry {background:#090b10da;border-radius:18px;padding:10px;color:white;font:12px monospace}
+@media(max-width:779px){
+  #driveTools .driveRow:first-child {flex-wrap:wrap}
+  #telemetry {order:-1;flex:0 0 100%;text-align:center;background:transparent;text-shadow:0 1px 3px black}
+}
+#driveTools:not([hidden]) + .cab-bottom p {display:none}
+@media(max-width:540px){#panorama .driveRow button[data-drive],#panorama .driveRow button[data-signal]{padding:0 4px;min-width:40px}#panorama :is(.seat-list,.driveRow) button {padding:0 8px;font-size:11px}}
+@media(min-width:780px){
+ #driveTools:not([hidden]) {display:flex;justify-content:space-between;bottom:10px;padding:0 8px}
+ #driveTools .driveRow {display:grid;grid-template-columns:auto auto}
+ #telemetry,#exhaustMode {grid-column:span 2;text-align:center}
+ #driveTools .driveRow:last-child {width:190px}
+ #panorama .seat-list button {padding:0 6px}
+}
+</style>
 </head>
 <body class="opening waiting">
 <dialog id="panorama" aria-label="360° interior view" aria-describedby="cab-help">
@@ -125,9 +146,26 @@
       <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
     </div>
   </div>
-  <div class="cab-bottom">
+  <div id="driveTools" hidden>
+  <div class="driveRow">
+    <button id="drivePower" aria-pressed="true">Engine</button>
+    <button id="driveSound">Sound</button>
+    <button id="exhaustMode" aria-label="Change exhaust" title="Change exhaust">Milltek</button>
+    <output id="telemetry"></output>
+  </div>
+  <div class="driveRow">
+    <button data-signal="-1" aria-label="Left indicator Q">&#9664; Q</button>
+    <button data-signal="1" aria-label="Right indicator E">E &#9654;</button>
+    <button data-drive="KeyA" aria-label="Steer left">&larr; A</button>
+    <button data-drive="KeyD" aria-label="Steer right">D &rarr;</button>
+    <button data-drive="KeyS">Brake S</button>
+    <button data-drive="KeyW">Gas W</button>
+  </div>
+</div>
+<div class="cab-bottom">
     <p id="cab-help">Drag to look around · Pinch or scroll to zoom</p>
     <div class="seat-list" role="group" aria-label="Seat">
+      <button type="button" data-seat="drive">Drive</button>
       <button type="button" data-seat="driver">Driver</button>
       <button type="button" data-seat="passenger">Passenger</button>
       <button type="button" data-seat="rear">Rear seats</button>
@@ -449,14 +487,16 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="model-loader.js?v=1"></script>
 <script src="decoder.js"></script>
-<script src="test/engine-audio.js?v=mix1"></script>
+<script src="test/engine-audio.js?v=mix2"></script>
 <script src="mansory/rear-lights.js?v=3"></script>
 <script src="test/vendor/gsap.min.js"></script>
 <script src="test/xray.js?v=1"></script>
 <script src="mansory/inspect.js?v=engine1"></script>
-<script src="mansory/overview.js?v=2"></script>
+<script src="mansory/overview.js?v=3"></script>
 <script src="test/cinema.js?v=2"></script>
 <script src="studio-light.js"></script>
-<script src="mansory/studio.js?v=1"></script>
+<script src="mansory/exhaust.js?v=2"></script>
+<script src="mansory/drive.js?v=5"></script>
+<script src="mansory/studio.js?v=5"></script>
 </body>
 </html>

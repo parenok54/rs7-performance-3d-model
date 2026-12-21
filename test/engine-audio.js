@@ -68,22 +68,30 @@ const engineAudio = (() => {
       layer.source.start(0, begin);
       return layer;
     }
-    const start = track();
+    let start = track();
     const idle = loop(4, 8);
     const drive = loop(8, 9.2);
-    let started = false;
-    return (rpm, load, age) => {
-      if (age < 0) return;
+    let started = false, playingStart = false;
+    return (rpm, load, age, exhaustMix) => {
+      if (age < 0) {
+        if (started) {
+          if (playingStart) start.source.stop();
+          playingStart = false;
+          start = track();
+          started = false;
+        }
+        return;
+      }
       const now = context.currentTime;
       if (!started) {
-        if (age < 4) start.source.start(now, age, 4 - age);
+        if (age < 4) { start.source.start(now, age, 4 - age); playingStart = true; }
         started = true;
       }
       const blend = Math.min(1, Math.max(0, (rpm - 1100) / 2100));
       const running = Math.max(blend, Math.min(1, Math.max(0, (age - 3.5) * 2)));
       start.gain.setTargetAtTime(levels.ignition * (1 - blend), now, 0.03);
       idle.gain.setTargetAtTime(levels.idle * 0.52 * running * Math.sqrt(1 - blend), now, 0.06);
-      drive.gain.setTargetAtTime(levels.drive * (0.58 + 0.55 * load) * Math.sqrt(blend), now, 0.06);
+      drive.gain.setTargetAtTime((1 - exhaustMix) * levels.drive * (0.58 + 0.55 * load) * Math.sqrt(blend), now, 0.06);
       idle.source.playbackRate.setTargetAtTime(0.9 + 0.48 * blend, now, 0.06);
       drive.source.playbackRate.setTargetAtTime(Math.max(0.52, rpm / 4950), now, 0.045);
     };
@@ -162,9 +170,10 @@ const engineAudio = (() => {
       if (channel === 'master') applyMaster();
     },
 
-    update(rpm, load, ignitionAge) {
+    update(rpm, load, ignitionAge, mix) {
       if (!audio) return;
-      if (audio.play) return audio.play(rpm, load, ignitionAge);
+      const exhaustMix = mix ? mix(audio.context, audio.master, levels.drive) : 0;
+      if (audio.play) return audio.play(rpm, load, ignitionAge, exhaustMix);
       const { context, exhaust, exhaustGain, tone, texture, textureGain } = audio;
       const now = context.currentTime;
       const cranking = ignitionAge >= 0 && ignitionAge < ignitionCatch;
@@ -174,7 +183,7 @@ const engineAudio = (() => {
       const blend = Math.min(1, Math.max(0, (rpm - 1100) / 2100));
       const level = ignitionAge < 3.5 ? levels.ignition : levels.idle * (1-blend) + levels.drive * blend;
       const strength = running ? 0.26 + 0.36 * load : cranking ? 0.12 : 0;
-      exhaustGain.gain.setTargetAtTime(level * strength, now, 0.045);
+      exhaustGain.gain.setTargetAtTime(level * strength * (1 - exhaustMix), now, 0.045);
       tone.frequency.setTargetAtTime(240 + rpm * 0.15 + 480 * load, now, 0.08);
       texture.frequency.setTargetAtTime(cranking ? 380 : 650 + rpm * 0.09, now, 0.08);
       textureGain.gain.setTargetAtTime(level * (cranking ? 0.09 : running ? 0.014 + 0.085 * load : 0), now, 0.06);

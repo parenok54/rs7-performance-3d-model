@@ -11,8 +11,8 @@ function createOverview(T,canvas,car,camera,parts,reduced) {
   const ray=new T.Raycaster(), pointer=new T.Vector2();
   const fullTurn=Math.PI*2;
   const clamp=T.MathUtils.clamp;
-  // The site's panoramic interior has fixed door cards. Use the DAE's separate
-  // cards and matching cabin only while doors are open, outside the Parts catalog.
+  // Keep the DAE seats and hinged cards together in every exterior view.
+  // The separate inspection cabin includes fixed door cards.
   function install(root,interior,finishCabin) {
     donor=interior;
     car.add(cabin);
@@ -97,7 +97,7 @@ function createOverview(T,canvas,car,camera,parts,reduced) {
   for(const event of ['lostpointercapture','pointercancel'])canvas.addEventListener(event,cancel);
   window.addEventListener('blur',cancel);
 
-  function update(enabled,dt) {
+  function update(enabled,dt,exploded) {
     if(enabled!==active) {
       active=enabled;
       tools.hidden=!active;
@@ -108,8 +108,13 @@ function createOverview(T,canvas,car,camera,parts,reduced) {
         for(const key of Object.keys(open))parts['m_'+(key==='hatch'?'trunk':key)].userData.panel=key;
       }
     }
-    if(!active && !cabin.visible)return;
-    let moving=false;
+    const exterior=!exploded;
+    if(cabin.visible!==exterior){
+      cabin.visible=exterior;
+      donor.visible=exploded;
+      for(const key of doorKeys)trim[key].visible=exterior;
+    }
+    if(!active && doorKeys.every(key=>travel[key]===0))return;
     for(const key of doorKeys) {
       const group=parts['m_'+key], sign=key.endsWith('R')?1:-1;
       const goal=Number(open[key]);
@@ -126,12 +131,6 @@ function createOverview(T,canvas,car,camera,parts,reduced) {
       group.position.z+=z*c+x*s;
       trim[key].position.copy(group.position);
       trim[key].rotation.y=angle;
-      moving ||= f>0;
-    }
-    if(moving!==cabin.visible){
-      cabin.visible=moving;
-      donor.visible=!moving;
-      for(const key of doorKeys)trim[key].visible=moving;
     }
   }
   function orbit(eye,aim,blend,dt) {
@@ -145,5 +144,5 @@ function createOverview(T,canvas,car,camera,parts,reduced) {
     angles.phi=clamp(angles.phi-pitch*blend,.43,Math.PI/2-.025);
     eye.copy(offset.setFromSpherical(angles)).add(aim);
   }
-  return {install,open,update,orbit,get active(){return active}};
+  return {cabin,trim,install,open,update,orbit,get active(){return active}};
 }

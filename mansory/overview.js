@@ -11,8 +11,7 @@ function createOverview(T,canvas,car,camera,parts,reduced) {
   const ray=new T.Raycaster(), pointer=new T.Vector2();
   const fullTurn=Math.PI*2;
   const clamp=T.MathUtils.clamp;
-  // Keep the DAE seats and hinged cards together in every exterior view.
-  // The separate inspection cabin includes fixed door cards.
+  // Keep DAE parts as a fallback until the detailed cabin has loaded.
   function install(root,interior,finishCabin) {
     donor=interior;
     car.add(cabin);
@@ -34,6 +33,57 @@ function createOverview(T,canvas,car,camera,parts,reduced) {
     for(const key of doorKeys) {
       if(!trim[key].children.length)console.warn('Missing door trim',key);
       finishCabin(trim[key]);
+    }
+  }
+  // Decoded triangle spans [first,end) in abt/cabin.glb v1. The original
+  // cabin stays intact for Driver, Drive and Parts. Only index buffers differ.
+  function installExterior(source) {
+    const spans={
+      2677:{RL:[[775,952]],RR:[[598,775]],FL:[[1122,1281]],FR:[[1281,1440]]},
+      50033:{
+        RL:[[0,2301],[49829,49931],[36984,37068],[36766,36812],[23420,23424]],
+        RR:[[2403,2505],[47528,49829],[36863,36947],[31162,31208],[29062,29066]],
+        FL:[[2301,2403],[37070,40104],[19611,19741],[25057,25061]],
+        FR:[[44888,47528],[49931,50033],[32573,32703],[34519,34523]]
+      },
+      155:{FL:[[74,88]],FR:[[42,70]]},
+      1131:{RL:[[0,129]],RR:[[1002,1131]],FL:[[826,1002]],FR:[[129,305]]},
+      147:{RL:[[130,147]],RR:[[0,17]]}
+    };
+    const copy=source.clone();
+    copy.updateMatrixWorld(true);
+    const cards={FL:[],FR:[],RL:[],RR:[]};
+    copy.traverse(mesh=>{
+      if(!mesh.isMesh)return;
+      const original=mesh.geometry,indices=original.index.array;
+      const ranges=spans[indices.length/3];
+      if(!ranges)return;
+      function subset(list){
+        const geometry=new T.BufferGeometry();
+        for(const [name,a] of Object.entries(original.attributes))geometry.setAttribute(name,a);
+        geometry.setIndex(list);
+        return geometry;
+      }
+      const taken=new Uint8Array(indices.length);
+      for(const [side,runs] of Object.entries(ranges)){
+        const list=[];
+        for(const [start,end] of runs){
+          list.push(...indices.subarray(3*start,3*end));
+          taken.fill(1,3*start,3*end);
+        }
+        const piece=new T.Mesh(subset(list),mesh.material);
+        piece.applyMatrix4(mesh.matrixWorld);
+        cards[side].push(piece);
+      }
+      mesh.geometry=subset(Array.from(indices).filter((_,i)=>!taken[i]));
+    });
+    if(Object.values(cards).some(list=>list.length<3))return;
+    cabin.clear();
+    cabin.add(copy);
+    for(const [side,list] of Object.entries(cards)){
+      const panel=trim['door'+side];
+      panel.clear();
+      panel.add(...list);
     }
   }
   function choose(key) {
@@ -144,5 +194,5 @@ function createOverview(T,canvas,car,camera,parts,reduced) {
     angles.phi=clamp(angles.phi-pitch*blend,.43,Math.PI/2-.025);
     eye.copy(offset.setFromSpherical(angles)).add(aim);
   }
-  return {cabin,trim,install,open,update,orbit,get active(){return active}};
+  return {cabin,trim,installExterior,install,open,update,orbit,get active(){return active}};
 }

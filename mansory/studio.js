@@ -2549,6 +2549,7 @@ loadRS7([
 ]).then(async ([body, cabin, controls]) => {
   await onModel(body, cabin.scene);
   drive=createDrive(controls.scene,overview,{donor:cabin.scene,scene,finishCabin,syncAudio,sound:()=>!muted,toggleSound:()=>setMuted(!muted)});
+  overview.installExterior(cabin.scene);
   renderer.compile(scene, camera);
   await new Promise(requestAnimationFrame);
   frame(performance.now());

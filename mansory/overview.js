@@ -37,8 +37,7 @@ function createOverview(T,canvas,car,camera,parts,reduced) {
   }
   // Decoded triangle spans [first,end) in abt/cabin.glb v1. The original
   // cabin stays intact for Driver, Drive and Parts. Only index buffers differ.
-  function installExterior(source) {
-    const spans={
+  const doorSpans = {
       2677:{RL:[[775,952]],RR:[[598,775]],FL:[[1122,1281]],FR:[[1281,1440]]},
       50033:{
         RL:[[0,2301],[49829,49931],[36984,37068],[36766,36812],[23420,23424]],
@@ -50,13 +49,53 @@ function createOverview(T,canvas,car,camera,parts,reduced) {
       1131:{RL:[[0,129]],RR:[[1002,1131]],FL:[[826,1002]],FR:[[129,305]]},
       147:{RL:[[130,147]],RR:[[0,17]]}
     };
+  // Preserve the v1 triangle offsets used by Drive until its controls split.
+  // Only retain the instrument panel, centre console and moving controls.
+  function installBlack(source) {
+    source.updateMatrixWorld(true);
+    const point=new T.Vector3();
+    source.traverse(mesh=>{
+      if(!mesh.isMesh || mesh.material.name.includes('BadgeA'))return;
+      const geo=mesh.geometry, pos=geo.attributes.position, idx=geo.index.array;
+      const count=idx.length/3;
+      const remove=new Uint8Array(count);
+      for(const runs of Object.values(doorSpans[count]||{})){
+        for(const [start,end] of runs)remove.fill(1,start,end);
+      }
+      const front=new Uint8Array(pos.count);
+      for(let i=0;i<pos.count;i++){
+        point.fromBufferAttribute(pos,i);
+        if(pos.normalized && pos.array instanceof Int16Array)point.divideScalar(32767);
+        point.applyMatrix4(mesh.matrixWorld);
+        const {x,y,z}=point;
+        front[i]=y<1.10 && (x>.54 || (x>-.34 && Math.abs(z)<.185 && y<.77));
+      }
+      for(let t=0;t<count;t++){
+        const i=t*3;
+        if(count===50033 && t>=2505 && t<7919)continue;
+        if(count===50033 && ((t>=8029 && t<11898)||(t>=40104 && t<44888)))remove[t]=1;
+        if(remove[t] || !(front[idx[i]]||front[idx[i+1]]||front[idx[i+2]]))idx.fill(0,i,i+3);
+      }
+      geo.index.needsUpdate=true;
+    });
+    for(const node of cabin.children.slice()){
+      if(/^rs7_AE_(dash|decals_gauges)/.test(node.name))cabin.remove(node);
+    }
+    const fixed=new T.Group();
+    fixed.add(cabin.clone(),...Object.values(trim).map(panel=>panel.clone()));
+    for(const child of fixed.children)child.visible=true;
+    donor.add(fixed);
+    cabin.add(source.clone());
+    return fixed;
+  }
+  function installExterior(source) {
     const copy=source.clone();
     copy.updateMatrixWorld(true);
     const cards={FL:[],FR:[],RL:[],RR:[]};
     copy.traverse(mesh=>{
       if(!mesh.isMesh)return;
       const original=mesh.geometry,indices=original.index.array;
-      const ranges=spans[indices.length/3];
+      const ranges=doorSpans[indices.length/3];
       if(!ranges)return;
       function subset(list){
         const geometry=new T.BufferGeometry();
@@ -194,5 +233,5 @@ function createOverview(T,canvas,car,camera,parts,reduced) {
     angles.phi=clamp(angles.phi-pitch*blend,.43,Math.PI/2-.025);
     eye.copy(offset.setFromSpherical(angles)).add(aim);
   }
-  return {cabin,trim,installExterior,install,open,update,orbit,get active(){return active}};
+  return {cabin,trim,installBlack,installExterior,install,open,update,orbit,get active(){return active}};
 }

@@ -505,6 +505,42 @@ function chamferedBox(width, height, depth, bevel) {
 let cabinRoof;
 // Per-instance finishes. Keep maps, logos, switchgear, screens and exterior materials intact.
 const blackCabin = new URLSearchParams(location.search).get('interior') !== 'original';
+const nativeCabin=blackCabin && new URLSearchParams(location.search).get('interior')!=='legacy';
+const upholstery=new Map();
+function blackTrim(m,key){
+  const spec={
+    // Match black upholstery under the site's much stronger studio reflections.
+    int_leather:['leather',.009,.68,.04],int_seat_texture:['seat',.014,.69,.04],
+    fabric:['fabric',.019,.85,.04],int_fabric:['fabric',.019,.85,.04],
+    int_stitch_double:['stitch',.045,.65,.08],seat_logo:['logo',.65,.65,.4]
+  }[key];
+  if(!spec)return;
+  const [id,v,roughness,metalness]=spec;
+  m.color.setRGB(v,v,v);
+  m.roughness=roughness;
+  m.metalness=metalness;
+  m.envMapIntensity=.19;
+  const alpha=id==='stitch'||id==='logo';
+  if(!upholstery.has(id)){
+    const load=suffix=>{
+      const tex=new T.TextureLoader().load('mansory/black/'+id+suffix+'.webp',()=>{lookDirty=true});
+      tex.wrapS=tex.wrapT=T.RepeatWrapping;
+      tex.flipY=false;
+      tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+      return tex;
+    };
+    upholstery.set(id,[load('-n'),load('-mask')]);
+  }
+  const [normal,mask]=upholstery.get(id);
+  if(id==='fabric'){
+    m.emissive.setRGB(.006,.006,.006);
+    m.emissiveMap=mask;
+  }
+  m.normalMap=normal;
+  m.normalScale.set(1,-1);
+  if(alpha){m.alphaMap=mask;m.alphaTest=.4;}
+  else m.map=mask; // Linear AO in the original UV channel, multiplied by the skin colour.
+}
 function finishCabin(root) {
   if(!blackCabin)return;
   const finishes={
@@ -517,7 +553,8 @@ function finishCabin(root) {
   root.traverse(o=>{
     if(!o.isMesh)return;
     const src=o.material;
-    const finish=finishes[src.name.replace(/^rs7_AE_/,'')];
+    const key=src.name.replace(/^rs7_AE_/,'');
+    const finish=finishes[key] || (nativeCabin && /^(seat_logo|int_stitch_double)$/.test(key)?[1,.5]:null);
     const mapped=/InteriorA_|InteriorTillingB_|Coloured_/.test(src.name);
     if(!finish && !mapped)return;
     if(!variants.has(src)){
@@ -528,6 +565,7 @@ function finishCabin(root) {
         m.roughness=roughness;
         m.metalness=.035;
         m.envMapIntensity=.48;
+        if(nativeCabin)blackTrim(m,key);
       }else{
         m.color.setRGB(.34,.36,.39);
         m.envMapIntensity=.68;
@@ -1132,11 +1170,108 @@ async function installModEngine(root) {
   button.title=button.textContent=label.assembly;
   await Promise.all(pending);
 }
+// Use the upper shell in cabin views only. Keep its transform independent
+// of the exterior doors, exploded view and turntable.
+const cabinFrame=new T.Group();
+let loadCabinFabric;
+cabinFrame.visible=false;
+scene.add(cabinFrame);
+function buildCabinFrame(root){
+  if(new URLSearchParams(location.search).get('frame')==='off')return;
+  // Reuse the mod's door-card suede without changing the exterior material.
+  let suede;
+  root.traverse(mesh=>{
+    if(!nativeCabin && mesh.material?.name==='rs7_AE_alc')suede=mesh.material.map;
+  });
+  if(suede){
+    suede=suede.clone();
+    suede.wrapS=suede.wrapT=T.RepeatWrapping;
+    suede.needsUpdate=true;
+  }
+  const lining=new T.MeshStandardMaterial({map:suede || null,color:suede?0x585657:0x111112,roughness:.97,
+    emissive:0x080809,envMapIntensity:.06,side:T.DoubleSide});
+  if(!nativeCabin)loadCabinFabric=()=>{
+    loadCabinFabric=null;
+    new T.TextureLoader().load('mansory/alc-normal.png',tex=>{
+      tex.wrapS=tex.wrapT=T.RepeatWrapping;
+      tex.flipY=false;
+      tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+      lining.normalMap=tex;
+      lining.normalScale.set(.68,-.68);
+      lining.needsUpdate=true;
+      lookDirty=true;
+    },undefined,()=>console.warn('Cabin fabric detail unavailable'));
+  };
+  const seal=new T.MeshStandardMaterial({color:0x040404,roughness:.96,
+    emissive:0x060709,envMapIntensity:.09,side:T.DoubleSide});
+  const glass=new T.MeshBasicMaterial({color:0xffffff,vertexColors:true,transparent:true,
+    opacity:.48,depthWrite:false,side:T.DoubleSide,toneMapped:false});
+  for(const node of root.children){
+    const name=node.name.replace(/^rs7_AE_/,'');
+    if(name!=='body' && name!=='sunroof_glass' && !name.endsWith('_int'))continue;
+    node.traverse(mesh=>{
+      if(!mesh.isMesh)return;
+      const key=mesh.material.name.replace(/^rs7_AE_/,'');
+      let geometry=mesh.geometry,material=seal;
+      if(name==='body'){
+        if(!['body','trimbody','ext_trimbody','rubber','plastic_body'].includes(key))return;
+        const pos=geometry.attributes.position,idx=geometry.index.array,list=[];
+        // Source is Z-up. Discard lower bodywork before uploading indices.
+        for(let i=0;i<idx.length;i+=3){
+          const a=idx[i],b=idx[i+1],c=idx[i+2];
+          if(Math.min(pos.getZ(a),pos.getZ(b),pos.getZ(c))>.84)list.push(a,b,c);
+        }
+        if(!list.length)return;
+        geometry=new T.BufferGeometry();
+        geometry.setAttribute('position',pos);
+        geometry.setAttribute('normal',mesh.geometry.attributes.normal);
+        geometry.setIndex(list);
+        if(key==='body'||key==='plastic_body'||key==='trimbody'){
+          material=lining;
+          if(nativeCabin){
+            geometry.setAttribute('uv',mesh.geometry.attributes.uv);
+            material=mesh.material.clone();
+            material.color.setRGB(.028,.028,.028);
+            material.side=T.DoubleSide;
+          }else{
+          const uv=new T.BufferAttribute(new Float32Array(pos.count*2),2);
+          // Wrap the fabric from roof to pillar in vehicle space (Z up).
+          for(const i of list){
+            const u=pos.getX(i),h=pos.getZ(i);
+            uv.setXY(i,(u+Math.sign(u)*Math.max(0,1.35-h))*1.65,pos.getY(i)*1.65);
+          }
+          geometry.setAttribute('uv',uv);
+          }
+        }
+      }else if(name==='sunroof_glass'){
+        // A cooler, lighter centre with a shaded perimeter under the roof seals.
+        const pos=geometry.attributes.position;
+        const colors=new T.BufferAttribute(new Float32Array(pos.count*3),3);
+        for(let i=0;i<pos.count;i++){
+          const edge=Math.max(Math.abs(pos.getX(i)/.57),Math.abs((pos.getY(i)-.275)/.375));
+          const t=.14+.86*(1-T.MathUtils.smoothstep(edge,.48,1));
+          colors.setXYZ(i,.09*t,.12*t,.15*t);
+        }
+        const pane=new T.BufferGeometry();
+        pane.setAttribute('position',pos);
+        pane.setAttribute('color',colors);
+        pane.setIndex(geometry.index);
+        geometry=pane;
+        material=glass;
+      }
+      else if(key!=='blackwindow')return;
+      const copy=new T.Mesh(geometry,material);
+      copy.applyMatrix4(mesh.matrixWorld);
+      cabinFrame.add(copy);
+    });
+  }
+}
 async function onModel(gltf, donor) {
   const root=gltf.scene;
   root.rotation.y=PI/2;
   root.position.set(.08,.026,0);
   root.updateMatrixWorld(true);
+  buildCabinFrame(root);
   const groups={};
   function group(key) {
     if (!groups[key]) { groups[key]=new T.Group(); car.add(groups[key]); }
@@ -1235,7 +1370,6 @@ async function onModel(gltf, donor) {
   installInterior(groups.interior, donor);
 
   fitPanels(groups);
-  componentViewer.register(parts,dtGroup,labels,spoilerRig);
   [paint, realGlass, chromeMat, blackM, sealMat, silverM, interiorMat, leatherMat].forEach(m => { m.userData.op = m.opacity; ghostMats.push(m); });
   useModel = true;
 }
@@ -1820,6 +1954,7 @@ panorama.onclose = () => {
   clock.getDelta();
 };
 function drawPanorama() {
+  loadCabinFabric?.();
   const driving=seat==="drive";
   if(driving && drive.tick())lookDirty=true;
   if (!lookDirty && cabinAspect === camera.aspect) return;
@@ -2310,8 +2445,9 @@ function frame(now) {
     // A direct cabin link can pause the intro while its exposure is still zero.
     const exposure=renderer.toneMappingExposure;
     renderer.toneMappingExposure=.95;
+    cabinFrame.visible=true;
     try { drawPanorama(); }
-    finally { renderer.toneMappingExposure=exposure; }
+    finally { cabinFrame.visible=false; renderer.toneMappingExposure=exposure; }
     return;
   }
   const max = Math.max(1, story.offsetHeight - innerHeight);
@@ -2556,8 +2692,32 @@ loadRS7([
   {url:'mansory/controls.glb', bytes:901608}
 ]).then(async ([body, cabin, controls]) => {
   await onModel(body, cabin.scene);
+  const fixed=nativeCabin && overview.installBlack(cabin.scene);
   drive=createDrive(controls.scene,overview,{donor:cabin.scene,scene,finishCabin,syncAudio,sound:()=>!muted,toggleSound:()=>setMuted(!muted)});
-  overview.installExterior(cabin.scene);
+  if(fixed){
+    overview.cabin.remove(controls.scene);
+    drive.group.add(fixed.clone());
+    // Drive has consumed the original triangle offsets. Drop masked triangles
+    // from both the shared dashboard and its independent animated copy.
+    const seen=new Set();
+    function compact(o){
+      const geo=o.geometry;
+      if(!o.isMesh || !geo.index || seen.has(geo) || !geo.attributes.position.normalized)return;
+      seen.add(geo);
+      const index=geo.index.array;
+      let end=0;
+      for(let i=0;i<index.length;i+=3){
+        if(!(index[i] || index[i+1] || index[i+2]))continue;
+        index[end++]=index[i]; index[end++]=index[i+1]; index[end++]=index[i+2];
+      }
+      geo.setDrawRange(0,end);
+      if(!end)o.visible=false;
+    }
+    cabin.scene.traverse(compact);
+    drive.group.traverse(compact);
+  }else overview.installExterior(cabin.scene);
+  // Parts 360 snapshots mesh membership, including the newly fitted interior.
+  componentViewer.register(parts,dtGroup,labels,spoilerRig);
   renderer.compile(scene, camera);
   await new Promise(requestAnimationFrame);
   frame(performance.now());

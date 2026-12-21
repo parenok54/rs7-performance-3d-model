@@ -2,6 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>
+  // Set before the browser restores a previous chapter during page load.
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RS 7 Mansory · Interactive 3D Studio</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23d0162f' d='M8 6H32L24 26H0Z'/%3E%3C/svg%3E">
@@ -180,6 +184,14 @@
     border-radius:26px;background:#101218ed}
   #orbitTools button {border:none;border-radius:24px;background:transparent;color:white;
     font:500 12px Montserrat,system-ui;cursor:pointer;padding:0 13px;min-height:44px;min-width:44px}
+  .orbitExplore {display:flex;gap:3px}
+  #orbitTools .orbitExplore button {background:#ffffff16}
+  @media(max-width:590px){
+    #orbitTools:not([hidden]) {flex-wrap:wrap;justify-content:center;width:min(310px,96vw)}
+    .orbitExplore {width:100%}
+    .orbitExplore button {flex:1}
+    #orbitTools button {padding:0 7px}
+  }
   #orbitTools button:is(:hover,:focus-visible) {background:#383a40}
   #orbitTools button:disabled {color:#96989e;cursor:default}
   body:has(#gl.orbit) .signature {visibility:hidden}
@@ -191,6 +203,10 @@
   }
 </style>
 <div id="orbitTools" role="group" aria-label="Overview camera and panels" hidden>
+  <div class="orbitExplore">
+    <button type="button" class="explore" aria-haspopup="dialog" aria-controls="panorama">Explore cabin</button>
+    <button type="button" id="orbitParts" aria-haspopup="dialog" aria-controls="details">Explore parts</button>
+  </div>
   <button id="orbitLeft" aria-label="Rotate left">←</button>
   <button id="orbitReset">Reset view</button>
   <button id="orbitClose" disabled>Close all</button>
@@ -335,9 +351,6 @@
   </div>
   <nav class="dots" id="dots" aria-label="Chapters"></nav>
   <button type="button" id="cabinMenu" class="explore" aria-haspopup="dialog">Explore cabin</button>
-  <a href="index-original.html" style="color:inherit;display:block;padding:12px 0">Original Main Demo ↗</a>
-  <a href="test/" style="color:inherit;display:block;padding:12px 0">Original Test Demo ↗</a>
-  <a id="engineCompare" style="color:inherit;display:block;padding:12px 0"></a>
   <button type="button" id="partsMenu">Explore parts</button>
   <button type="button" id="specLink" data-number="↓">Technical data</button>
 </dialog>
@@ -496,6 +509,6 @@
 <script src="studio-light.js"></script>
 <script src="mansory/exhaust.js?v=2"></script>
 <script src="mansory/drive.js?v=5"></script>
-<script src="mansory/studio.js?v=8"></script>
+<script src="mansory/studio.js?v=10"></script>
 </body>
 </html>

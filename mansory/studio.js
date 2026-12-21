@@ -1067,11 +1067,13 @@ function assembly(name) {
 }
 const useModEngine = new URLSearchParams(location.search).get('engine') !== 'studio';
 const engineCompare = document.getElementById('engineCompare');
-const engineURL = new URL(location.href);
-if (useModEngine) engineURL.searchParams.set('engine','studio');
-else engineURL.searchParams.delete('engine');
-engineCompare.href = engineURL.href;
-engineCompare.textContent = useModEngine ? 'Compare studio engine ↗' : 'Return to mod engine ↗';
+if (engineCompare) {
+  const engineURL = new URL(location.href);
+  if (useModEngine) engineURL.searchParams.set('engine','studio');
+  else engineURL.searchParams.delete('engine');
+  engineCompare.href = engineURL.href;
+  engineCompare.textContent = useModEngine ? 'Compare studio engine ↗' : 'Return to mod engine ↗';
+}
 async function installModEngine(root) {
   const upper = root.getObjectByName('rs7_AE_engine');
   const block = root.getObjectByName('rs7_AE_engine_block');
@@ -1687,6 +1689,7 @@ function openParts() {
   details.showModal();
 }
 document.getElementById('partsMenu').onclick = document.getElementById('partsStart').onclick = openParts;
+document.getElementById('orbitParts')?.addEventListener('click',openParts);
 document.getElementById('leaveParts').onclick = () => details.close();
 details.onclose = () => {
   ({inspection, spoilerOverride, spoilerTravel, speedSpoiler} = savedView);
@@ -2172,17 +2175,20 @@ function skipOpening() {
 }
 skipIntro.addEventListener('click', skipOpening);
 addEventListener('keydown', event => { if (event.key === 'Escape') skipOpening(); });
-addEventListener('scroll', skipOpening, { passive: true });
+addEventListener('scroll', () => { if (scrollY > 0) skipOpening(); }, { passive: true });
 
 const go = withSound => {
   if (ready || !introEl.classList.contains('ready')) return;
+  // Also reset scrolling that happened while assets were loading.
+  scrollTo({top:0,left:0,behavior:'instant'});
+  cur = 0;
   sndBtn.after(mixBtn);
   document.body.classList.remove('waiting');
   introEl.classList.add('hide');
   introEl.inert = true;
   document.getElementById('specs').inert = false;
   skipIntro.hidden = false;
-  if (reducedMotion.matches || scrollY > 0) skipOpening();
+  if (reducedMotion.matches) skipOpening();
   else skipIntro.focus({ preventScroll: true });
   ready = ignitionAt = performance.now();
   requestAnimationFrame(frame);

@@ -1,82 +1,87 @@
 <div align="center">
 
-<sub>QUATTRO &nbsp; / &nbsp; C8 &nbsp; / &nbsp; INTERACTIVE 3D</sub>
+# Audi RS 7 Mansory
 
-# Audi RS 7 Sportback performance
-
-**[▶ Main Live Demo](https://parenok54.github.io/rs7-performance-3d-model/)** &nbsp; · &nbsp; [Test Demo](https://parenok54.github.io/rs7-performance-3d-model/test/) &nbsp; · &nbsp; [Alpha Demo](https://parenok54.github.io/rs7-performance-3d-model/alpha/) &nbsp; · &nbsp; [ABT archive](https://parenok54.github.io/rs7-performance-3d-model/abt/)
+**[▶ Main Demo](https://parenok54.github.io/rs7-performance-3d-model/)** &nbsp; · &nbsp; **[Drive](https://parenok54.github.io/rs7-performance-3d-model/?part=drive)** &nbsp; · &nbsp; **[X-ray](https://parenok54.github.io/rs7-performance-3d-model/?part=xray)** &nbsp; · &nbsp; **[Rear lights](https://parenok54.github.io/rs7-performance-3d-model/?part=rear)**
 
 <a href="https://parenok54.github.io/rs7-performance-3d-model/">
-  <img src="images/rs7-motion.gif" width="100%" alt="Gloss black RS 7 Sportback in the dark studio, seen from the front three-quarter angle">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="images/mansory-cover.jpg">
+    <img src="images/mansory-orbit.gif" width="100%" alt="Camera orbit from the front grille to the rear of a white Audi RS 7 Mansory in the dark studio">
+  </picture>
 </a>
-<sub><a href="images/rs7-studio.jpg">View still image</a></sub>
 
-**4.0 TFSI V8** &nbsp; ⟋ &nbsp; **630 hp** &nbsp; ⟋ &nbsp; **850 Nm** &nbsp; ⟋ &nbsp; **0–100 km/h in 3.4 s**
-
-<sub>Factory specifications · Independent fan project by <a href="https://github.com/parenok54">parenok54</a></sub>
+<sub>INTERACTIVE 3D STUDIO &nbsp; / &nbsp; 06 CHAPTERS &nbsp; / &nbsp; [STILL IMAGE](images/mansory-cover.jpg)</sub>
 
 </div>
 
-Start with a single headlight. As the LED segments light up, the camera pulls back to reveal the Sportback. Scroll to separate the body panels, follow the drivetrain from the V8 to the rear differential, then take a seat inside.
-
-## 01 &nbsp; Light signatures
+Follow the headlight sequence into a six-chapter tour of the RS 7. Scroll to **06 Overview**, drag to orbit the car, then tap a door, the hood or the tailgate. Watch the rear light strip rise with the lid.
 
 <table>
 <tr>
-<td width="50%"><a href="https://parenok54.github.io/rs7-performance-3d-model/?optic=black"><img src="images/rs7-light-motion.gif" width="100%" alt="Black Crystal projector lenses and running lights"></a></td>
-<td width="50%"><a href="https://parenok54.github.io/rs7-performance-3d-model/?part=rear"><img src="images/rs7-rear.jpg" width="100%" alt="Black Crystal Red taillight on the RS 7"></a></td>
-</tr>
-<tr>
-<td><strong>Black Crystal</strong><br>Compare the same headlights in Black Crystal, Ice Blue and Titanium.<br><br><a href="https://parenok54.github.io/rs7-performance-3d-model/optics/">Compare finishes ↗</a></td>
-<td><strong>Black Crystal Red</strong><br>Replay the welcome sweep, test the brakes or watch one indicator up close.<br><br><a href="https://parenok54.github.io/rs7-performance-3d-model/?part=rear">Try all nine modes ↗</a></td>
+<td width="50%" valign="top"><a href="https://parenok54.github.io/rs7-performance-3d-model/?part=drive"><img src="images/mansory-cockpit.jpg" width="100%" alt="Driver’s view of the steering wheel, live instrument cluster and centre console"></a><br><br><strong><a href="https://parenok54.github.io/rs7-performance-3d-model/?part=drive">01 &nbsp; Drive ↗</a></strong><br>Hold the throttle and watch the tachometer climb through a shift. Lift off to hear the exhaust change as the car coasts.</td>
+<td width="50%" valign="top"><a href="https://parenok54.github.io/rs7-performance-3d-model/"><img src="images/mansory-doors.jpg" width="100%" alt="Open front and rear doors revealing black stitched seats and matching door trim"></a><br><br><strong><a href="https://parenok54.github.io/rs7-performance-3d-model/">02 &nbsp; Overview ↗</a></strong><br>Open all four doors to inspect the stitched seats and trim. Choose <strong>Close all</strong> to shut the panels or <strong>Reset view</strong> to return the camera.</td>
 </tr>
 </table>
 
-[Rear light design study](https://parenok54.github.io/rs7-performance-3d-model/rear-lights/) · Switch between OEM Red, Black Crystal Red and OLED Performance on the same car.
+## Behind the wheel
 
-## 02 &nbsp; Behind the wheel
+Open **[Drive](https://parenok54.github.io/rs7-performance-3d-model/?part=drive)** and select **Sound**. Hold **W** for a few seconds, then release it. Use the exhaust button to compare **Milltek**, **Stock** and the original **Studio** recording at similar revs.
 
-| Open | Try it |
+| Control | Keyboard | On screen |
+| --- | --- | --- |
+| Accelerate / brake | <kbd>W</kbd> &nbsp; <kbd>S</kbd> | Hold Gas or Brake |
+| Turn the wheel | <kbd>A</kbd> &nbsp; <kbd>D</kbd> | Hold either arrow |
+| Signal left / right | <kbd>Q</kbd> &nbsp; <kbd>E</kbd> | Tap an indicator again to cancel |
+| Start or stop the engine | | Engine |
+| Look around | Arrow keys | Drag, pinch to zoom |
+| Change seats | | Driver, Passenger or Rear seats |
+
+Drive simulates acceleration in a stationary studio. Speed, RPM, gear and the power and torque gauges respond to input. The two centre screens are static. The audio mixer starts at **50%** master volume and remembers your settings.
+
+## Take a closer look
+
+| View | What to try |
 | --- | --- |
-| **Explore parts → Body** | Open the hood and tailgate together, then zoom in on the twin-turbo V8. |
-| **Explore parts → Wheel / Spoiler** | Steer and spin the front wheel or adjust the active spoiler by hand. |
-| **Menu → Explore cabin** | Look around from the driver, passenger and rear seats. Drag to turn and use + or − to zoom. |
-| **Menu → Environment** | Switch from Dark Studio to White Studio, Night City, Sunset or Showroom to see how reflections change across the paint. |
-| **Sound mixer** | Balance ignition, idle and acceleration independently, or choose **No sound** at launch. |
-
-## 03 &nbsp; Under the hood
-
-The studio runs in the browser with **Three.js r128**, **WebGL**, **Meshopt** and the **Web Audio API**. The camera follows scroll position. Recorded V8 samples respond to simulated engine speed, load and gear changes.
-
-- **Mobile** loads the lighter body and skips desktop post-processing. [Try the lightweight version](https://parenok54.github.io/rs7-performance-3d-model/?q=low).
-- **Desktop** adds SMAA, bloom and shadows on WebGL 2. Ultra adds reflections and lens blur. Auto adjusts quality as the frame rate changes.
+| [X-ray & Parts 360°](https://parenok54.github.io/rs7-performance-3d-model/?part=xray) | Select **Engine** for the V8 or **Parts 360°** to rotate individual components. The lower engine block is simplified. The transmission and suspension are illustrative. |
+| [Rear lights](https://parenok54.github.io/rs7-performance-3d-model/?part=rear) | Compare nine modes, from the welcome sweep to brake lights and hazards. Switch between the full rear and either lens. |
+| [Explore parts](https://parenok54.github.io/rs7-performance-3d-model/) | Choose **Headlight** to compare DRL, beam and signal. In **Body**, open the hood and tailgate together. Try steering the front wheel or extending the spoiler. |
 
 <details>
-<summary><strong>Run locally and find the source</strong></summary>
+<summary><strong>Run locally &amp; tune performance</strong></summary>
 
 ```bash
 git clone https://github.com/parenok54/rs7-performance-3d-model.git
 cd rs7-performance-3d-model
-python3 -m http.server 8000
+python -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open [localhost:8000](http://localhost:8000/). The browser fetches Three.js and GLTFLoader from a CDN.
+Open [Main Demo](http://127.0.0.1:8000/) or [Drive](http://127.0.0.1:8000/?part=drive). The ready-to-use models are included. Three.js r128 and GLTFLoader load from a CDN.
 
-| Path | Contents |
+The Mansory model is **68.3 MiB** on both desktop and mobile. Mobile skips desktop post-processing. Start with **Auto** for adaptive rendering or choose **Eco** in Menu → Graphics. Desktop effects include SMAA, optional MSAA on compatible hardware and adjustable resolution.
+
+| Source | Role |
 | --- | --- |
-| [index.html](index.html) · [studio/](studio/) | Main scene, controls, lighting, audio and desktop effects |
-| [test/](test/) | Separate staging version for upcoming changes |
-| [alpha/](alpha/) | Alpha Demo — Audi ABT RS7-R 2020 by VTX on Sketchfab |
-| [optics/](optics/) · [rear-lights/](rear-lights/) | Headlight gallery and interactive rear lighting study |
-| [abt/](abt/) | Previous ABT edition and the shared cabin model |
+| [index.html](index.html) · [studio.js](mansory/studio.js) | Main scene, camera, lighting and quality settings |
+| [overview.js](mansory/overview.js) · [inspect.js](mansory/inspect.js) | Door hinges, orbit controls and part inspection |
+| [drive.js](mansory/drive.js) · [exhaust.js](mansory/exhaust.js) | Instruments, automatic shifts and Web Audio sample blending |
+| [desktop-fx.js](mansory/desktop-fx.js) | Desktop post-processing and anti-aliasing |
+
+</details>
+
+<details>
+<summary><strong>Other editions &amp; design studies</strong></summary>
+
+[Mansory Test](https://parenok54.github.io/rs7-performance-3d-model/mansory/test.html) · [Original Main](https://parenok54.github.io/rs7-performance-3d-model/index-original.html) · [Test Demo](https://parenok54.github.io/rs7-performance-3d-model/test/) · [Alpha](https://parenok54.github.io/rs7-performance-3d-model/alpha/) · [ABT archive](https://parenok54.github.io/rs7-performance-3d-model/abt/) · [Headlights](https://parenok54.github.io/rs7-performance-3d-model/optics/) · [Rear lighting](https://parenok54.github.io/rs7-performance-3d-model/rear-lights/)
 
 </details>
 
 <details>
 <summary><strong>Models, licenses and technical references</strong></summary>
 
-- **Body** · [Audi RS7](https://sketchfab.com/3d-models/audi-rs7-54001647c1084605aad7525370d93bb8) by [Pisano Industries](https://sketchfab.com/PisanoIndustries), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Simplified, separated into parts, recoloured and animated.
-- **Front projectors and archived ABT body** · [RS7-R+ABT](https://sketchfab.com/3d-models/rs7-rabt-ef38e725155f428aa2eb2cc55c1bcf9c) by RADMATTER12, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Internal optics fitted behind the Sportback lenses and animated.
+- **Mansory body, lights, engine and exhaust** come from the Audi RS7 C8 [Free] mod by J.mods. The web build uses a conversion of the Mansory configuration and 43 exhaust samples (21 Milltek and 22 Stock). Indicator clicks are synthesized. The source mod has its own usage terms.
+- **Wheels and original body** · [Audi RS7](https://sketchfab.com/3d-models/audi-rs7-54001647c1084605aad7525370d93bb8) by [Pisano Industries](https://sketchfab.com/PisanoIndustries), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Simplified, separated into parts, recoloured and animated.
+- **Archived front projectors and ABT body** · [RS7-R+ABT](https://sketchfab.com/3d-models/rs7-rabt-ef38e725155f428aa2eb2cc55c1bcf9c) by RADMATTER12, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Internal optics fitted behind the Sportback lenses and animated.
 - **Cabin** · [2020 Audi RS7 Sportback](https://sketchfab.com/3d-models/2020-audi-rs7-sportback-61dd9575a8c645558aa912042af0cfc1) by [Ddiaz Design](https://sketchfab.com/ddiaz-design). Interior extracted, compressed and fitted to both bodies with a separate roof lining. The adapted cabin and combined models are licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) for noncommercial use.
 - **Studio lighting** · [Studio Small 08](https://polyhaven.com/a/studio_small_08) by Sergej Majboroda, CC0. Resampled with adjusted exposure.
 - **Software and type** · [Three.js](studio/vendor/THREE-LICENSE.txt) · [SMAA](studio/vendor/SMAA-LICENSE.txt) · [Montserrat](studio/OFL.txt)

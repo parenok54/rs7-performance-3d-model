@@ -1,0 +1,64 @@
+<!DOCTYPE html><html lang="en" data-lang="en" data-studio="../?part=overview"><head><meta charset="utf-8"><title>RS 7 · Night drive</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600&family=Unbounded:wght@300;600&display=swap">
+<script>if(new URLSearchParams(location.search).get("from")==="studio")document.documentElement.classList.add("arrive")</script>
+<style>
+:root{color-scheme:dark;--bg:#070d16;--ink:#eef3f5;--dim:#a9b7c0;--hot:#ff6b4a;--ice:#8fe3d6}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Golos Text",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas#v{position:fixed;inset:0;width:100%;height:100%;display:block}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ice);outline-offset:3px}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<canvas id="v" aria-label="Вид из салона машины на ночную горную дорогу"></canvas>
+<style>
+#hud{position:fixed;inset:0;padding:22px 26px;pointer-events:none;text-shadow:0 1px 8px #000a;font-variant-numeric:tabular-nums}
+#hud>div{position:absolute}#fps{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:5;background:#000a;padding:3px 10px;border-radius:6px;font-size:14px;font-variant-numeric:tabular-nums}#tl{left:26px;top:20px}#tl b{font:600 30px/1 Unbounded,sans-serif;display:block}#tl span{color:var(--dim)}
+#bar{width:220px;height:4px;background:#fff3;margin:12px 0 8px;border-radius:2px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--ice)}
+#gr,#ev{display:block;margin-top:4px}#ev{max-width:300px}#tl #gr.l0{color:#8fe3d6}#tl #gr.l1{color:#ffd27a}#tl #gr.l2{color:#ff8a6b}
+#note{top:18px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;transition:opacity .25s}
+#note svg{width:58px;height:58px}#note b{font:600 26px/1 Unbounded,sans-serif;display:block}#note span{color:var(--dim)}
+#spd{left:26px;bottom:20px}#spd b{font:300 68px/.9 Unbounded,sans-serif}#spd span{color:var(--dim);margin-left:8px}
+#msg{left:50%;top:27%;transform:translateX(-50%);font:600 30px/1.2 Unbounded,sans-serif;text-align:center;white-space:nowrap;opacity:0;transition:opacity .3s}
+#tr{right:22px;top:18px;display:flex;gap:8px;pointer-events:auto}#tr button{min-width:44px;height:44px;border:0;border-radius:10px;background:#0c1622b3;padding:0 14px}
+#help{right:26px;bottom:22px;color:var(--dim);text-align:right;font-size:14px;transition:opacity .6s}kbd{font:600 13px "Golos Text",system-ui,sans-serif;color:var(--ink);background:#ffffff1f;border-radius:4px;padding:2px 7px;margin:0 3px}
+#touch{position:fixed;inset:auto 0 0 0;display:none;justify-content:space-between;padding:0 14px 96px;pointer-events:none}#touch div{display:flex;gap:10px;align-items:flex-end}
+#touch button{pointer-events:auto;width:74px;height:74px;border-radius:50%;border:2px solid #fff5;background:#0c162299;font-size:14px;touch-action:none}
+@media(pointer:coarse){#touch.on{display:flex}#help{display:none}}
+@media(max-width:700px){#tl b{font-size:20px}#bar{width:120px}#note{top:84px}#note svg{width:42px;height:42px}#note b{font-size:19px}#msg{font-size:19px;top:34%}#spd b{font-size:44px}#tr button{padding:0 10px}}
+</style>
+<div id="arr"><div id="arw"><span>Ночной перевал</span><i><b id="arb"></b></i></div><button id="ign" disabled aria-label="Engine start">Engine<b>Start</b>Stop</button></div>
+<div id="fps" hidden></div>
+<div id="hud" hidden>
+<div id="tl"><b id="tm">0:00.0</b><div id="bar"><i></i></div><span id="ds"></span><span id="gr"></span><span id="ev"></span></div>
+<div id="note"><svg viewBox="0 0 60 60" fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path/><path/></svg><div><b></b><span></span></div></div>
+<div id="tr"><button id="bs" aria-label="Звук">Звук</button><button id="bv">Камера</button><button id="bf">Экран</button><button id="bp">Пауза</button></div>
+<div id="msg" role="status"></div><div id="spd"><b>0</b><span>км/ч</span></div>
+<div id="help"><kbd>W</kbd><kbd>S</kbd> газ и тормоз <kbd>A</kbd><kbd>D</kbd> руль <kbd>Пробел</kbd> ручник<br><kbd>R</kbd> заново <kbd>C</kbd> камера <kbd>O</kbd> музыка <kbd>E</kbd> дворники <kbd>Z</kbd> аварийка <kbd>H</kbd> скрыть <kbd>F</kbd> кадры</div></div>
+<div id="touch"><div><button data-k="KeyA">Влево</button><button data-k="KeyD">Вправо</button></div><div><button data-k="Space">Ручник</button><button data-k="KeyS">Тормоз</button><button data-k="KeyW">Газ</button></div></div>
+<style>
+#arr{display:none}.arrive body{background:#000}.arrive #arr{display:block;position:fixed;inset:0;z-index:8;pointer-events:none}.arrive .scr,.arrive #hud,.arrive #touch{display:none!important}.arrive #v{opacity:0;transition:opacity 1.1s}.arrive.here #v{opacity:1}
+#arw{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;color:#8b93a3;font-size:12px;letter-spacing:.12em;transition:opacity .4s}.here #arw{opacity:0}#arw i{display:block;width:160px;height:1px;background:#ffffff24;margin:18px auto 0}#arw b{display:block;height:1px;width:0;background:#d0162f}
+#ign{position:absolute;left:50%;bottom:clamp(28px,9vh,90px);margin-left:-62px;width:124px;height:124px;border-radius:50%;border:1px solid #eef1f659;background:radial-gradient(circle at 50% 40%,#1a1d26,#07080c 70%);color:#eef1f6;font:500 11px/1.25 "Golos Text",system-ui,sans-serif;letter-spacing:.08em;cursor:pointer;opacity:0;transition:opacity .9s .5s,transform .15s;pointer-events:none}#ign::before{content:"";position:absolute;inset:9px;border-radius:50%;border:1px solid #d0162f;box-shadow:0 0 14px #d0162f66,inset 0 0 14px #d0162f33;animation:ign 2.2s ease-in-out infinite}#ign b{display:block;font-size:15px;letter-spacing:.14em;margin:3px 0}.here #ign{opacity:1;pointer-events:auto}#ign:active{transform:scale(.95)}#ign:focus-visible{outline:2px solid #fff;outline-offset:4px}.lit #ign{opacity:0;pointer-events:none;transition:opacity .35s}@keyframes ign{50%{opacity:.35}}@media(prefers-reduced-motion:reduce){#ign::before{animation:none}}
+.scr{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(20px,5vw,64px);background:linear-gradient(90deg,#070d16f2 0,#070d16a6 42%,#070d1600 78%);overflow:auto;touch-action:auto}
+.scr>*{max-width:560px;width:100%}h1{font:600 clamp(44px,8vw,92px)/.95 Unbounded,sans-serif;margin:0 0 14px;letter-spacing:-.02em}h2{font:600 clamp(28px,4vw,42px)/1.1 Unbounded,sans-serif;margin:0 0 12px}
+.scr p{margin:0 0 22px;color:#cfd9de;max-width:44ch}.go{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+.go button{border:0;border-radius:12px;padding:16px 18px;text-align:left;background:#e9f1f0;color:#0a1420;font:600 18px/1.2 Unbounded,sans-serif;min-height:92px}.go button+button{background:#17304a;color:var(--ink)}.go button:hover{filter:brightness(1.12)}
+.go small{display:block;font:400 15px/1.3 "Golos Text",system-ui,sans-serif;margin-top:6px;opacity:.8}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}.row button,.row select,.row input{height:44px;border-radius:10px;border:1px solid #ffffff2e;background:#0c1622cc;padding:0 14px}.row input{width:120px;text-transform:uppercase;font-weight:600;letter-spacing:.06em}.row select{appearance:auto}
+.row label{display:flex;gap:10px;align-items:center}.row input[type=range]{width:150px;padding:0;accent-color:var(--ice)}
+#rs{display:grid;grid-template-columns:repeat(4,auto);gap:4px 28px;margin:0 0 24px;width:auto}#rs dt{color:var(--dim);grid-row:1}#rs dd{margin:0;font:600 clamp(18px,3vw,26px)/1.2 Unbounded,sans-serif}
+details{color:var(--dim);font-size:14px}summary{cursor:pointer;padding:6px 0}details p{font-size:14px;margin:4px 0 0}
+@media(max-width:520px){.go{grid-template-columns:1fr}.go button{min-height:70px}}
+</style>
+<section class="scr" id="menu"><h1>Ашуу</h1><p id="lead">Ночь, минус двадцать один. Наверху перевал, внизу огни юрт, а между ними заснеженная дорога и твоя RS&nbsp;7.</p>
+<div class="go"><button id="g1">Подъём<small id="b1">2,5 км на время</small></button><button id="g2">Без конца<small id="b2">Едешь, сколько хочешь</small></button></div>
+<div class="row"><label>Дорога <input id="code" maxlength="6" autocomplete="off" spellcheck="false"></label><button id="rnd">Другая</button><button id="cp">Скопировать код</button></div>
+<div class="row"><label>Язык <select id="lang"><option value="ru">Русский</option><option value="en">English</option></select></label><button class="studio" hidden>В студию</button></div>
+<div class="row"><label>Графика <select id="q"><option value="2">Высокая</option><option value="1">Средняя</option><option value="0">Лёгкая</option></select></label><label>Кузов <select id="col"><option value="white">Белый</option><option value="black">Чёрный</option><option value="grey">Серый</option><option value="red">Красный</option></select></label></div><details><summary>Кто сделал модель</summary><p>Кузов и звук выхлопа: мод Audi RS7 C8 от J.mods. Салон: 2020 Audi RS7 Sportback, Ddiaz Design, CC BY-NC-SA 4.0. Колёса: Pisano Industries, CC BY 4.0. Упрощено для игры. Неофициальный фан-проект без связи с AUDI AG.</p></details></section>
+<section class="scr" id="pause" hidden><h2>Пауза</h2><div class="go"><button id="pc">Ехать дальше</button><button id="pr">Начать заново</button></div>
+<div class="row"><label>Громкость <input id="vol" type="range" min="0" max="100" value="70"></label></div><div class="row"><label>Музыка <input id="mus" type="range" min="0" max="100" value="45"></label></div><div class="row"><button id="pm">В меню</button><button class="studio" hidden>В студию</button></div></section>
+<section class="scr" id="res" hidden><h2 id="rt"></h2><p id="rp"></p><dl id="rs"></dl><div class="go"><button id="ra">Ещё раз</button><button id="rn">Новая дорога</button></div><div class="row"><button id="rm">В меню</button><button class="studio" hidden>В студию</button></div></section>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module" src="main.js"></script></body></html>

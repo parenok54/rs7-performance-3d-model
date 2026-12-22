@@ -2298,6 +2298,14 @@ const skipIntro = document.getElementById('skip-intro');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const overview=createOverview(T,canvas,car,camera,parts,reducedMotion);
 const cinema = createCinema({light,reduced:reducedMotion,highlight:cinemaBank});
+const night = createNightDrive({T,camera,overview,reduced:reducedMotion,
+  sound:()=>({muted,level:sliders[0].input.valueAsNumber/100}),
+  begin:()=>{
+    if(!ready || !overview.active)return false;
+    menu.close();
+    return true;
+  }});
+releaseStudio(renderer);
 let skipped = false;
 function finishOpening() {
   skipIntro.hidden = true;
@@ -2526,7 +2534,7 @@ function frame(now) {
   const rearView = viewing && part==='rear';
   const tail = rearLights.update(now,rearView,sinceStart,signalPhase.value,
     ex<.01 && !inspection && (!viewing || rearView) && reveal>=1);
-  renderer.toneMappingExposure = 0.95 * w;
+  renderer.toneMappingExposure = 0.95 * w * night.light;
   // Keep the unlit projectors dark during the two amber sweeps.
   const lensLevel = .035 + .965 * lamp;
   drl.color.setScalar(lensLevel);
@@ -2620,6 +2628,8 @@ function frame(now) {
     cP.x+=ptr.x*.5*weight; cP.y-=ptr.y*.3*weight;
   }
   overview.orbit(cP,cL,ss(.91,.96,p),dt);
+  night.tick(orbit,raw);
+  night.pose(cP,cL,dt);
   if (openingTime < 6.6) {
     const pull = T.MathUtils.smootherstep(openingTime,2.36,6.6);
     const drift = ss(0,3.5,openingTime);
@@ -2732,6 +2742,16 @@ loadRS7([
     skipOpening();
     cur = .43;
     scrollTo(0,cur * (story.offsetHeight-innerHeight));
+  } else if (entryPart === 'overview') {
+    // Coming back from Night drive.
+    go(false);
+    skipOpening();
+    cur = 1;
+    scrollTo(0,story.offsetHeight-innerHeight);
+    // Browsers allow sound only after a tap, so restore it on the first one.
+    let heard = false;
+    try { heard = JSON.parse(sessionStorage.getItem('rs7.night'))?.muted === false; } catch {}
+    if (heard) addEventListener('pointerdown', () => { if (muted) setMuted(false); }, {once:true});
   } else if (entryPart === 'rear') {
     go(false);
     openParts();

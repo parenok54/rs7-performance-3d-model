@@ -186,6 +186,12 @@
     font:500 12px Montserrat,system-ui;cursor:pointer;padding:0 13px;min-height:44px;min-width:44px}
   .orbitExplore {display:flex;gap:3px}
   #orbitTools .orbitExplore button {background:#ffffff16}
+  #orbitTools .orbitExplore .nightDrive {background:#bc1832}
+  #orbitTools .orbitExplore .nightDrive:is(:hover,:focus-visible) {background:#d92544}
+  #nightShade {position:fixed;inset:0;z-index:40;background:#000;opacity:0;pointer-events:none}
+  .leaving {overflow:hidden}
+  .leaving :is(header,.sec,.signature,.counter,#orbitTools) {opacity:0!important;transition:opacity .35s;pointer-events:none}
+  .leaving #nightShade {pointer-events:auto}
   @media(max-width:590px){
     #orbitTools:not([hidden]) {flex-wrap:wrap;justify-content:center;width:min(310px,96vw)}
     .orbitExplore {width:100%}
@@ -206,6 +212,7 @@
   <div class="orbitExplore">
     <button type="button" class="explore" aria-haspopup="dialog" aria-controls="panorama">Explore cabin</button>
     <button type="button" id="orbitParts" aria-haspopup="dialog" aria-controls="details">Explore parts</button>
+    <button type="button" class="nightDrive">Night drive</button>
   </div>
   <button id="orbitLeft" aria-label="Rotate left">←</button>
   <button id="orbitReset">Reset view</button>
@@ -505,10 +512,11 @@
 <script src="test/xray.js?v=1"></script>
 <script src="mansory/inspect.js?v=engine1"></script>
 <script src="mansory/overview.js?v=5"></script>
+<script src="mansory/night-drive.js?v=1"></script>
 <script src="test/cinema.js?v=2"></script>
 <script src="studio-light.js"></script>
 <script src="mansory/exhaust.js?v=2"></script>
 <script src="mansory/drive.js?v=5"></script>
-<script src="mansory/studio.js?v=13"></script>
+<script src="mansory/studio.js?v=14"></script>
 </body>
 </html>
